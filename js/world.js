@@ -128,8 +128,10 @@ window.World = (function () {
   add('clothesline', 46 / 16, 48 / 16, 51 / 16, 5 / 16, { solid: false, desc: 'roupas no varal. ainda úmidas, ninguém recolheu.' });
   add('counter', 1, 6, 1, 1);
   add('wallPlant', 4.6, 5.7, 1, 0.55, { solid: false, onWall: true, room: 'varanda', desc: 'uma plantinha presa na parede. ela ainda resiste.' });
-  add('balconyTable', 8.7, 3.15, 2.3, 1.75, { desc: 'duas cadeiras vazias.' });
-  add('pot', 11.1, 3.1, 0.85, 0.85);
+  // mesa de mármore cinza (sem cadeiras) e o sofá encostado na parede da direita, virado para ela
+  // (x 128-158, y 48-74 e x 176-192, y 48-94 em pixels, como marcado)
+  add('marbleTable', 8, 3, 30 / 16, 26 / 16, { desc: 'a mesa de mármore cinza. fria, como tudo hoje.' });
+  add('balconySofa', 11, 3, 1, 46 / 16, { desc: 'o sofá da varanda. daqui dá pra ver a cidade inteira.' });
   // Cozinha / jantar (lado esquerdo)
   add('tanque', 1, 7, 1, 1, { desc: 'o tanque. roupas esquecidas de molho.' });
   add('counter', 1, 8, 1, 1);
@@ -247,10 +249,42 @@ window.World = (function () {
     return false;
   }
 
-  function furnitureAt(px, py) {
+  // o ponto está dentro de parede (inclusive a parte sólida das paredes parciais)?
+  function wallAt(px, py) {
+    const tx = Math.floor(px / T), ty = Math.floor(py / T);
+    const c = tileAt(tx, ty);
+    if (isSolidTile(c)) return true;
+    if (c === 'p') {
+      const [a, b] = PARTIAL[tx + ',' + ty];
+      const lx = px - tx * T;
+      return lx >= a && lx < b;
+    }
+    return false;
+  }
+
+  // de que cômodo é o móvel: o 'room' dele, ou o cômodo que mais aparece embaixo dele
+  // (null para o que fica só dentro da parede, como janelas e o parapeito)
+  function furnRoom(f) {
+    if (f.room) return f.room;
+    if (f._room !== undefined) return f._room;
+    const cnt = {};
+    let best = null;
+    for (let py = f.y * T + 2; py < (f.y + f.h) * T; py += 4)
+      for (let px = f.x * T + 2; px < (f.x + f.w) * T; px += 4) {
+        const r = roomAt(px, py);
+        if (!r) continue;
+        cnt[r] = (cnt[r] || 0) + 1;
+        if (!best || cnt[r] > cnt[best]) best = r;
+      }
+    f._room = best;
+    return best;
+  }
+
+  function furnitureAt(px, py, accept) {
     let best = null;
     for (const f of F) {
       if (!f.desc && !f.action) continue;
+      if (accept && !accept(f)) continue;
       const fx = f.x * T, fy = f.y * T, fw = f.w * T, fh = f.h * T;
       if (px >= fx && px < fx + fw && py >= fy && py < fy + fh) {
         if (!best || !f.decor) best = f;
@@ -475,6 +509,54 @@ window.World = (function () {
         disc(ctx, cx, cy, 7, '#e3e0da');
         disc(ctx, cx, cy, 5, '#d2cec6');
         R(ctx, cx - 2, cy - 2, 3, 3, '#7a9ac8');
+        break;
+      }
+      case 'marbleTable': {
+        // tampo de mármore cinza com veios claros, borda da frente e pés
+        R(ctx, x + 1, y + 3, w, h - 2, sh);
+        R(ctx, x + 2, y + h - 4, 2, 4, '#26262c');
+        R(ctx, x + w - 4, y + h - 4, 2, 4, '#26262c');
+        R(ctx, x, y, w, h - 4, '#34363d'); // contorno
+        R(ctx, x, y + h - 7, w, 3, '#46484f'); // borda da frente
+        R(ctx, x, y + h - 5, w, 1, '#3a3c42');
+        R(ctx, x + 1, y + 1, w - 2, h - 9, '#5f6169');
+        R(ctx, x + 1, y + 1, w - 2, 1, '#7c7e86'); // brilho
+        const r = rnd(31);
+        for (let i = 0; i < 7; i++) {
+          let vx = x + 2 + r() * (w - 8), vy = y + 2 + r() * (h - 12);
+          const len = 4 + Math.floor(r() * 6), down = r() < 0.5 ? 1 : -1;
+          for (let k = 0; k < len; k++) {
+            R(ctx, Math.round(vx), Math.round(vy), 1, 1, i % 3 ? '#a6a8b0' : '#d0d2d8');
+            vx += 1;
+            if (r() < 0.45) vy = Math.max(y + 2, Math.min(y + h - 10, vy + down));
+          }
+        }
+        // um copo esquecido em cima
+        R(ctx, x + w - 9, y + 4, 4, 4, '#cfd6e0');
+        R(ctx, x + w - 8, y + 5, 2, 2, '#7f94b0');
+        break;
+      }
+      case 'balconySofa': {
+        // sofá da varanda: encosto na parede da direita, assentos virados para a mesa
+        R(ctx, x - 2, y + 2, w, h - 1, sh);
+        R(ctx, x, y, w, h, '#24222c'); // contorno/estrutura
+        R(ctx, x + w - 5, y + 1, 4, h - 2, '#3a3846'); // encosto
+        R(ctx, x + w - 5, y + 1, 1, h - 2, '#4a4858');
+        R(ctx, x + 1, y + 1, w - 6, 3, '#3a3846'); // braço de cima
+        R(ctx, x + 1, y + h - 4, w - 6, 3, '#3a3846'); // braço de baixo
+        R(ctx, x + 1, y + 1, w - 6, 1, '#4a4858');
+        const top = y + 4, sh2 = h - 8, half = Math.floor(sh2 / 2);
+        // duas almofadas de assento (tecido cinza-quente) com a costura no meio
+        R(ctx, x + 1, top, w - 6, half - 1, '#a29496');
+        R(ctx, x + 1, top + half, w - 6, sh2 - half, '#a29496');
+        R(ctx, x + 1, top, w - 6, 1, '#c2b4b6');
+        R(ctx, x + 1, top + half, w - 6, 1, '#c2b4b6');
+        R(ctx, x + 1, top + half - 1, w - 6, 1, '#5a4e52');
+        // almofadas de encosto
+        R(ctx, x + w - 9, top + 2, 4, 8, '#7a52a0');
+        R(ctx, x + w - 9, top + 2, 1, 8, '#9a74c0');
+        R(ctx, x + w - 9, top + sh2 - 11, 4, 8, '#4a7a88');
+        R(ctx, x + w - 9, top + sh2 - 11, 1, 8, '#6a9aa8');
         break;
       }
       case 'pot':
@@ -1362,6 +1444,6 @@ window.World = (function () {
   return {
     get _full() { return full; },
     T, COLS, ROWS, MAP, ROOMS, LIGHTS, F,
-    tileAt, roomAt, blocked, furnitureAt, camera, prerender, draw, drawEmissive,
+    tileAt, roomAt, blocked, furnitureAt, wallAt, furnRoom, camera, prerender, draw, drawEmissive,
   };
 })();

@@ -45,49 +45,75 @@ window.Input = (function () {
   // gestos que destravam áudio (iOS exige touchend/click)
   ['touchend', 'pointerup', 'click'].forEach((ev) => window.addEventListener(ev, gesture, { passive: true }));
 
-  // ---- direcional na tela ----
-  const dpad = document.getElementById('dpad');
+  // ---- joystick analógico na tela ----
+  // Flutuante: encosta o dedo em qualquer lugar da zona e a base aparece ali; se o dedo
+  // passar da borda, a base vem junto (não precisa voltar o dedo para mudar de direção).
+  const zone = document.getElementById('stick-zone');
+  const stick = document.getElementById('stick');
   const knob = document.getElementById('knob');
   const btnA = document.getElementById('btn-a');
-  let dpadId = null;
+  const RADIUS = 50; // curso do pino (px)
+  const DEAD = 0.18; // zona morta
+  const FULL = 0.72; // velocidade máxima a partir daqui (não precisa ir até a borda)
+  const SNAP = (11 * Math.PI) / 180; // perto de reto, fica reto (ajuda nos corredores)
+  let stickId = null;
+  let bx = 0, by = 0;
+  let tapAdvances = false;
 
-  function setFromPoint(cx, cy) {
-    const r = dpad.getBoundingClientRect();
-    const mx = r.left + r.width / 2, my = r.top + r.height / 2;
-    let dx = (cx - mx) / (r.width / 2), dy = (cy - my) / (r.height / 2);
-    const m = Math.hypot(dx, dy);
-    if (m < 0.22) {
-      touch.x = touch.y = 0;
-    } else {
-      // 8 direções
-      const a = Math.atan2(dy, dx);
-      const s = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
-      touch.x = Math.round(Math.cos(s) * 100) / 100;
-      touch.y = Math.round(Math.sin(s) * 100) / 100;
-    }
-    const k = Math.min(1, m);
-    const ang = Math.atan2(dy, dx);
-    if (knob) knob.style.transform = `translate(${Math.cos(ang) * k * 28}px, ${Math.sin(ang) * k * 28}px)`;
-    dpad.dataset.dir = touch.x || touch.y ? (Math.abs(touch.x) > Math.abs(touch.y) ? (touch.x > 0 ? 'right' : 'left') : (touch.y > 0 ? 'down' : 'up')) : '';
+  function placeBase(x, y) {
+    const half = stick.offsetWidth / 2 || 68;
+    bx = Math.max(half, Math.min(window.innerWidth - half, x));
+    by = Math.max(half, Math.min(window.innerHeight - half, y));
+    stick.style.left = bx + 'px';
+    stick.style.top = by + 'px';
   }
-  function releaseDpad() {
-    dpadId = null;
+  function setFromPoint(cx, cy) {
+    let dx = cx - bx, dy = cy - by;
+    let m = Math.hypot(dx, dy);
+    if (m > RADIUS) {
+      // a base acompanha o dedo
+      placeBase(bx + (dx * (m - RADIUS)) / m, by + (dy * (m - RADIUS)) / m);
+      dx = cx - bx; dy = cy - by;
+      m = Math.min(RADIUS, Math.hypot(dx, dy));
+    }
+    const k = m / RADIUS;
+    let a = Math.atan2(dy, dx);
+    const q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+    if (Math.abs(a - q) < SNAP) a = q;
+    const p = k < DEAD ? 0 : Math.min(1, (k - DEAD) / (FULL - DEAD));
+    touch.x = Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a) * p;
+    touch.y = Math.abs(Math.sin(a)) < 1e-6 ? 0 : Math.sin(a) * p;
+    if (knob) knob.style.transform = `translate(${Math.cos(Math.atan2(dy, dx)) * m}px, ${Math.sin(Math.atan2(dy, dx)) * m}px)`;
+  }
+  function releaseStick() {
+    stickId = null;
     touch.x = touch.y = 0;
     if (knob) knob.style.transform = '';
-    dpad.dataset.dir = '';
+    if (stick) {
+      stick.classList.remove('active');
+      stick.style.left = stick.style.top = ''; // volta para o lugar de descanso (CSS)
+    }
   }
-  if (dpad) {
-    dpad.addEventListener('pointerdown', (e) => {
+  if (zone && stick) {
+    zone.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      dpadId = e.pointerId;
-      try { dpad.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      if (tapAdvances) action = true; // com texto aberto, tocar aqui também passa o texto
+      if (stickId !== null) return;
+      stickId = e.pointerId;
+      try { zone.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      // tocou em cima da base parada: ela fica; senão, aparece embaixo do dedo
+      const r = stick.getBoundingClientRect();
+      const rx = r.left + r.width / 2, ry = r.top + r.height / 2;
+      if (Math.hypot(e.clientX - rx, e.clientY - ry) <= r.width / 2) placeBase(rx, ry);
+      else placeBase(e.clientX, e.clientY);
+      stick.classList.add('active');
       setFromPoint(e.clientX, e.clientY);
     });
-    dpad.addEventListener('pointermove', (e) => {
-      if (e.pointerId === dpadId) setFromPoint(e.clientX, e.clientY);
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId === stickId) setFromPoint(e.clientX, e.clientY);
     });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) =>
-      dpad.addEventListener(ev, (e) => { if (e.pointerId === dpadId) releaseDpad(); })
+      zone.addEventListener(ev, (e) => { if (e.pointerId === stickId) releaseStick(); })
     );
   }
   if (btnA) {
@@ -96,6 +122,7 @@ window.Input = (function () {
       e.stopPropagation();
       action = true;
       btnA.classList.add('down');
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) { /* ignore */ }
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => btnA.addEventListener(ev, () => btnA.classList.remove('down')));
   }
@@ -135,7 +162,11 @@ window.Input = (function () {
     },
     releaseAll() {
       for (const k in keys) keys[k] = false;
-      releaseDpad();
+      releaseStick();
+    },
+    // quando há texto na tela, tocar na zona do joystick também conta como "A"
+    setTapAdvances(v) {
+      tapAdvances = !!v;
     },
   };
 })();

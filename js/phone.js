@@ -1,5 +1,6 @@
 // O celular (em cima da cômoda do meu quarto): tela de bloqueio, apps e WhatsApp.
 // Navegação: direcional move, ação seleciona, Esc/Backspace/X (ou o "‹" na tela) volta.
+// Na galeria, as fotos (js/photos.js) abrem em tela cheia; as deitadas viram o celular de lado.
 window.Phone = (function () {
   const C = window.CONFIG;
   const W = C.W, H = C.H;
@@ -16,6 +17,16 @@ window.Phone = (function () {
     { id: 'relogio', name: 'Relógio', color: '#2a2a33' },
     { id: 'ajustes', name: 'Ajustes', color: '#6f7480' },
   ];
+
+  // fotos da galeria (js/photos.js), em pixel art
+  const PH = (window.PHOTOS || []).map((p) => {
+    const full = new Image();
+    full.src = p.src;
+    const th = new Image();
+    th.src = p.thumb;
+    return { w: p.w, h: p.h, full, th };
+  });
+  let photoIdx = 0;
 
   let open = false;
   let screen = 'lock';
@@ -111,7 +122,7 @@ window.Phone = (function () {
       case 'home': return APPS.length + 1;
       case 'whatsapp': return C.PHONE_CHATS.length + 1;
       case 'musica': return 5;
-      case 'fotos': return 10;
+      case 'fotos': return PH.length + 1;
       case 'notas': return 1;
       case 'relogio': return state.alarms.length + 1;
       case 'ajustes': return state.settings.length + 1;
@@ -122,6 +133,7 @@ window.Phone = (function () {
   function back() {
     if (screen === 'lock') { close(); return; }
     if (screen === 'home') { go('lock'); return; }
+    if (screen === 'foto') { go('fotos'); sel = photoIdx + 1; return; }
     go('home');
   }
 
@@ -142,7 +154,8 @@ window.Phone = (function () {
         else say(C.PHONE_SONG.blocked); // não dá pra despausar nem trocar
         break;
       case 'fotos':
-        say('não quero ver isso agora.');
+        photoIdx = sel - 1;
+        go('foto');
         break;
       case 'relogio': {
         const a = state.alarms[sel - 1];
@@ -169,7 +182,13 @@ window.Phone = (function () {
     if (backPressed) { back(); return open; }
     const n = count();
     const m = navStep(dt);
-    if (m && screen !== 'lock') {
+    if (m && screen === 'foto') {
+      // na foto aberta: lados trocam de foto
+      if (m.x && PH.length > 1) {
+        photoIdx = (photoIdx + m.x + PH.length) % PH.length;
+        Sound.bip(600);
+      }
+    } else if (m && screen !== 'lock') {
       let step = m.y;
       if (screen === 'home') {
         if (sel < APPS.length) {
@@ -479,18 +498,50 @@ window.Phone = (function () {
     statusBar(ctx, songT);
     header(ctx, 'Fotos', '#0e0e10', '#e8e4f0');
     txt(ctx, 'Recentes', SX + 4, SY + 26, '#9a9aa6');
-    const cols = ['#3a4a6a', '#5a3a4a', '#2f4f3f', '#6a5a3a', '#3a3a52', '#4a2f2f', '#2f3f5a', '#55506a', '#3d3d3d'];
-    for (let i = 0; i < 9; i++) {
+    txt(ctx, PH.length + ' fotos', SX + SW - 4 - tw(PH.length + ' fotos'), SY + 26, '#5a5a66');
+    PH.forEach((p, i) => {
       const x = SX + 4 + (i % 3) * 33, y = SY + 36 + Math.floor(i / 3) * 33;
-      R(ctx, x, y, 31, 31, cols[i]);
-      R(ctx, x, y + 20, 31, 11, 'rgba(0,0,0,0.25)');
-      disc(ctx, x + 8 + (i * 7) % 14, y + 8 + (i * 5) % 8, 3, 'rgba(255,255,255,0.18)');
+      if (p.th.complete && p.th.naturalWidth) ctx.drawImage(p.th, x, y);
+      else R(ctx, x, y, 31, 31, '#2a2a33');
       if (sel === i + 1) {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1;
         ctx.strokeRect(x - 0.5, y - 0.5, 32, 32);
       }
-    }
+    });
+  }
+
+  // foto aberta (as em pé, aqui dentro do celular em pé)
+  function drawPhotoPortrait(ctx, songT) {
+    const p = PH[photoIdx];
+    R(ctx, SX, SY, SW, SH, '#000');
+    statusBar(ctx, songT);
+    const px = SX + Math.floor((SW - p.w) / 2), py = SY + 9 + Math.floor((SH - 18 - p.h) / 2);
+    if (p.full.complete && p.full.naturalWidth) ctx.drawImage(p.full, px, py);
+    txt(ctx, '<', SX + 4, SY + SH - 8, '#e8e4f0');
+    const n = photoIdx + 1 + ' de ' + PH.length;
+    txt(ctx, n, SX + SW - 4 - tw(n), SY + SH - 8, '#9a9aa6');
+  }
+
+  // foto aberta deitada: o celular vira de lado
+  const LW = 176, LH = 116, LX = Math.floor((W - LW) / 2), LY = Math.floor((H - LH) / 2);
+  const LSX = LX + 9, LSY = LY + 5, LSW = LW - 17, LSH = LH - 10;
+  function drawPhotoLandscape(ctx) {
+    const p = PH[photoIdx];
+    rrect(ctx, LX, LY, LW, LH, '#26262e');
+    rrect(ctx, LX + 1, LY + 1, LW - 2, LH - 2, '#111116');
+    R(ctx, LX + 4, LY + LH / 2 - 8, 2, 16, '#26262e'); // alto-falante (agora do lado)
+    R(ctx, LX + 30, LY + LH, 14, 1, '#26262e'); // botões laterais (agora embaixo/em cima)
+    R(ctx, LX + 26, LY - 1, 22, 1, '#26262e');
+    R(ctx, LSX, LSY, LSW, LSH, '#000');
+    const px = LSX + Math.floor((LSW - p.w) / 2), py = LSY + Math.floor((LSH - p.h) / 2);
+    if (p.full.complete && p.full.naturalWidth) ctx.drawImage(p.full, px, py);
+    // barrinha por cima da foto
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(LSX, LSY, LSW, 9);
+    txt(ctx, '<', LSX + 3, LSY + 1, '#e8e4f0');
+    const n = photoIdx + 1 + ' de ' + PH.length;
+    txt(ctx, n, LSX + LSW - 3 - tw(n), LSY + 1, '#c8c4d0');
   }
 
   function drawNotes(ctx, songT) {
@@ -555,6 +606,12 @@ window.Phone = (function () {
     // escurece o quarto atrás
     ctx.fillStyle = 'rgba(0,0,0,0.72)';
     ctx.fillRect(0, 0, W, H);
+    const hintFoto = touch ? 'A: voltar  lados: trocar' : 'esc: voltar  setas: trocar';
+    if (screen === 'foto' && PH[photoIdx].w > PH[photoIdx].h) {
+      drawPhotoLandscape(ctx);
+      Font.drawSmall(ctx, hintFoto, W - Font.measureSmall(hintFoto) - 4, H - 10, '#4e4a58');
+      return;
+    }
     // corpo do celular
     rrect(ctx, BX, BY, BW, BH, '#26262e');
     rrect(ctx, BX + 1, BY + 1, BW - 2, BH - 2, '#111116');
@@ -571,6 +628,7 @@ window.Phone = (function () {
       case 'whatsapp': drawWhatsApp(ctx, songT); break;
       case 'musica': drawMusic(ctx, songT); break;
       case 'fotos': drawPhotos(ctx, songT); break;
+      case 'foto': drawPhotoPortrait(ctx, songT); break;
       case 'notas': drawNotes(ctx, songT); break;
       case 'relogio': drawClock(ctx, songT); break;
       case 'ajustes': drawSettings(ctx, songT); break;
@@ -586,7 +644,7 @@ window.Phone = (function () {
     }
     ctx.restore();
     // dica fora do celular
-    const hint = touch ? 'toque em < para voltar' : 'esc ou x: voltar';
+    const hint = screen === 'foto' ? hintFoto : touch ? 'toque em < para voltar' : 'esc ou x: voltar';
     Font.drawSmall(ctx, hint, W - Font.measureSmall(hint) - 4, H - 10, '#4e4a58');
   }
 

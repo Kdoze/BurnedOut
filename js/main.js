@@ -265,33 +265,48 @@
 
   const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
-  function tryInteract(t) {
+  // o que está na frente do menino (só do mesmo cômodo: nada atravessa parede)
+  function interactTarget() {
     const [vx, vy] = DIRV[player.dir];
-    for (const dist of [8, 14, 20, 26]) {
-      const f = World.furnitureAt(player.x + vx * dist, player.y - 4 + vy * dist);
-      if (f && f.action === 'mirror') {
-        Mirror.open(t, f.mirror, DEBUG.creature);
-        return;
-      }
-      if (f && f.action === 'phone') {
-        Phone.open();
-        return;
-      }
-      if (f && f.action === 'pc') {
-        // easter egg: às vezes abre o minigame (nunca perto da crise)
-        const safe = t < C.TREMBLE_AT - C.MINIGAME_SAFE_GAP;
-        if (safe && (DEBUG.minigame || Math.random() < C.MINIGAME_CHANCE)) {
-          Minigame.open();
-          return;
-        }
-        openDialog(f.desc);
-        return;
-      }
-      if (f && f.desc) {
-        openDialog(f.desc);
+    // anda pela linha do olhar: só vale o que está no mesmo cômodo. Dentro da parede só
+    // conta o que está pendurado nela do nosso lado; atravessou a parede, para (o móvel do
+    // cômodo vizinho, atrás dela, não responde).
+    let inWall = false;
+    const mine = (g) => {
+      const r = World.furnRoom(g);
+      return inWall ? (g.room ? g.room === room : r === null) : r === room || r === null;
+    };
+    for (let dist = 2; dist <= 26; dist += 2) {
+      const px = player.x + vx * dist, py = player.y - 4 + vy * dist;
+      if (World.wallAt(px, py)) inWall = true;
+      else if (inWall) return null;
+      if (dist < 8) continue;
+      const f = World.furnitureAt(px, py, mine);
+      if (f && (f.action || f.desc)) return f;
+    }
+    return null;
+  }
+
+  function tryInteract(t) {
+    const f = interactTarget();
+    if (!f) return;
+    if (f.action === 'mirror') {
+      Mirror.open(t, f.mirror, DEBUG.creature);
+      return;
+    }
+    if (f.action === 'phone') {
+      Phone.open();
+      return;
+    }
+    if (f.action === 'pc') {
+      // easter egg: às vezes abre o minigame (nunca perto da crise)
+      const safe = t < C.TREMBLE_AT - C.MINIGAME_SAFE_GAP;
+      if (safe && (DEBUG.minigame || Math.random() < C.MINIGAME_CHANCE)) {
+        Minigame.open();
         return;
       }
     }
+    if (f.desc) openDialog(f.desc);
   }
 
   function updateExplore(dt, t) {
@@ -351,7 +366,7 @@
       else if (Math.abs(d.y) > Math.abs(d.x) + 0.01) player.dir = d.y > 0 ? 'down' : 'up';
       else if (!((d.x > 0 && player.dir === 'right') || (d.x < 0 && player.dir === 'left') || (d.y > 0 && player.dir === 'down') || (d.y < 0 && player.dir === 'up'))) player.dir = d.y > 0 ? 'down' : 'up';
       move(d.x * sp * dt, d.y * sp * dt);
-      player.anim += dt * heavy;
+      player.anim += dt * heavy * Math.max(0.55, Math.min(1, Math.hypot(d.x, d.y))); // passo acompanha o quanto o joystick foi empurrado
       player.frame = [1, 0, 2, 0][Math.floor(player.anim * 7) % 4];
       player.moving = true;
     } else {
@@ -794,6 +809,7 @@
       return; // para o loop
     }
     update(dt);
+    Input.setTapAdvances(state === 'play' && !!dialog);
     if (state === 'play' && !paused) updateTransitionValue = updateTransition(dt);
     if (state === 'start') renderStart();
     else if (state === 'intro' || state === 'gap') renderIntro();
@@ -812,8 +828,10 @@
   window.__game = {
     get state() { return state; },
     get room() { return room; },
+    set room(v) { room = v; },
     get t() { return lastT; },
     player,
+    interactTarget,
     setClock(v) { clock = v; },
   };
 })();

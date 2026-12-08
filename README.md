@@ -6,7 +6,7 @@ Você anda por uma casa vazia à noite, começando no seu quarto. A música come
 o menino cai no chão e as vozes começam. O jogo termina junto com a música.
 
 No banheiro dá para olhar no espelho. Às vezes (10%) tem alguma coisa atrás de você.
-Na suíte da minha mãe também (5%), e não é a mesma coisa. O celular fica em cima da cômoda do meu quarto.
+Na suíte da minha mãe também (5%), e não é a mesma coisa. O celular fica em cima da cômoda do meu quarto (na galeria, as fotos estão em pixel art).
 E às vezes (3%), ao entrar ou sair de um cômodo, ela aparece por um instante, longe.
 No computador do meu quarto há um easter egg (5%): um minigame de tiro tático, o CLUTCH.
 
@@ -14,7 +14,7 @@ No computador do meu quarto há um easter egg (5%): um minigame de tiro tático,
 
 | Ação | Teclado | Celular |
 | --- | --- | --- |
-| Andar | setas ou WASD | direcional na tela |
+| Andar | setas ou WASD | joystick: encoste o dedo em qualquer lugar da parte esquerda e arraste |
 | Interagir / avançar texto | Enter, Espaço ou Z | botão **A** ou tocar na tela |
 | Voltar (no celular) | Esc, Backspace ou X | o **<** no topo da tela do celular |
 
@@ -58,7 +58,8 @@ Outros arquivos:
 - `js/sprites.js`: o menino em pixel art (cores na paleta `PAL`)
 - `js/effects.js`: escuridão, tentáculos e vozes
 - `js/mirror.js`: os espelhos, as duas criaturas, a captura e o efeito de atordoado
-- `js/phone.js`: o celular (tela de bloqueio, apps, WhatsApp)
+- `js/phone.js`: o celular (tela de bloqueio, apps, WhatsApp, galeria)
+- `js/photos.js`: as fotos da galeria em pixel art (PNG embutido)
 - `js/apparition.js`: a criatura que aparece de relance ao trocar de cômodo
 - `js/minigame.js`: o minigame CLUTCH (easter egg do computador)
 - `js/audio.js`: bips, música, drone/coração do final
