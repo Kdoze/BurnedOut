@@ -173,16 +173,52 @@ window.Dream = (function () {
     R(ctx, bx + 22, top + 4, 1, 40, 'rgba(0,0,0,0.25)'); // corpo embaixo
     R(ctx, bx + 26, top + 4, 1, 40, 'rgba(255,255,255,0.06)');
     // braços por cima do cobertor, junto do corpo (mesmo tamanho do sprite em pé)
-    const skin = mode === 'dead' ? '#a9a5aa' : '#c48a60';
-    const skinD = mode === 'dead' ? '#86818c' : '#9b6442';
+    const dead = mode === 'dead';
+    const skin = dead ? '#a2a6b4' : '#c48a60';
+    const skinD = dead ? '#7b7f92' : '#9b6442';
     for (const [ax, out] of [[bx + 18, bx + 17], [bx + 28, bx + 30]]) {
+      if (dead && ax === bx + 18) continue; // morto, esse braço caiu pra fora da cama
       R(ctx, out, top, 1, 7, '#0b080f');
       for (let j = 0; j < 5; j++) R(ctx, ax, top + j, 2, 1, j % 2 ? '#5b2b8e' : '#b892ea');
       R(ctx, ax, top + 5, 2, 2, skin);
       R(ctx, ax + (out < ax ? 1 : 0), top + 6, 1, 1, skinD);
     }
+    if (dead) {
+      // o braço esquerdo largado por cima do cobertor, pendurado pra fora da cama
+      const y = top + 2;
+      R(ctx, bx + 1, y - 1, 17, 1, '#0b080f');
+      R(ctx, bx + 1, y + 2, 17, 1, '#0b080f');
+      for (let x = bx + 11; x < bx + 18; x++) R(ctx, x, y, 1, 2, (x - bx) % 2 ? '#5b2b8e' : '#b892ea'); // manga listrada
+      R(ctx, bx + 2, y, 9, 2, skin); // antebraço
+      R(ctx, bx + 2, y + 1, 9, 1, skinD);
+      // a mão caindo pela beira (mais escura: está pra baixo, na sombra)
+      R(ctx, bx - 3, y, 5, 4, '#0b080f');
+      R(ctx, bx - 2, y + 1, 3, 2, skinD);
+      R(ctx, bx - 2, y + 3, 1, 3, '#5d6072');
+      R(ctx, bx, y + 3, 1, 4, '#5d6072');
+      R(ctx, bx - 1, y + 3, 1, 2, '#4a4c5c');
+    }
+  }
+  // o celular no chão, do lado da cama (cai da mão dele). glow: 0..1 (tela acesa)
+  const PHONE = { x: BED.x - 13, y: BED.y + 26 };
+  function drawFloorPhone(ctx, cam, glow) {
+    const x = PHONE.x - cam.x, y = PHONE.y - cam.y;
+    R(ctx, x - 1, y - 1, 8, 12, '#060508');
+    R(ctx, x, y, 6, 10, '#1a1820');
+    R(ctx, x + 1, y + 1, 4, 8, glow > 0.05 ? '#2a3448' : '#0a0b10');
+  }
+  // a tela do celular (por cima da luz: ela é a luz)
+  function drawFloorPhoneScreen(ctx, cam, glow) {
+    if (glow <= 0.05) return;
+    const x = PHONE.x - cam.x, y = PHONE.y - cam.y;
+    ctx.globalAlpha = Math.min(1, glow);
+    R(ctx, x + 1, y + 1, 4, 8, '#b4c8ec');
+    R(ctx, x + 1, y + 2, 4, 2, '#eef3ff'); // a notificação
+    R(ctx, x + 1, y + 2, 1, 1, '#5ad07a');
+    ctx.globalAlpha = 1;
   }
   const bedCenter = { x: BED.x + BED.w / 2, y: BED.y + 14 };
+  const phoneAt = { x: PHONE.x + 3, y: PHONE.y + 5 };
 
   // =====================================================================
   //  CORREDOR
@@ -492,8 +528,11 @@ window.Dream = (function () {
     render,
     stop,
     drawInBed,
+    drawFloorPhone,
+    drawFloorPhoneScreen,
     drawArm,
     bedCenter,
+    phoneAt,
     SIL,
     get progress() { return progress(); },
     get state() { return st; },

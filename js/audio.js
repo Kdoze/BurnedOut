@@ -839,8 +839,10 @@ window.Sound = (function () {
         if (battleWant && !battle) battleStart();
       });
   }
-  function battleStart() {
+  let battleRate = 1;
+  function battleStart(rate) {
     if (!ctx || ended) return;
+    if (rate) battleRate = rate;
     battleWant = true;
     if (battle) return;
     if (!battleBuf && battleLoading) return; // começa assim que terminar de carregar
@@ -850,7 +852,8 @@ window.Sound = (function () {
     const B = { g, srcs: [], next: 0, timer: null, el: null };
     battle = B;
     if (battleBuf) {
-      const d = battleBuf.duration;
+      const rate = battleRate;
+      const d = battleBuf.duration / rate;
       const N = 48;
       const fin = new Float32Array(N), fout = new Float32Array(N);
       for (let i = 0; i < N; i++) {
@@ -861,6 +864,7 @@ window.Sound = (function () {
       const play = (at, first) => {
         const s = ctx.createBufferSource();
         s.buffer = battleBuf;
+        s.playbackRate.value = rate;
         const e = ctx.createGain();
         e.gain.value = 0;
         e.gain.setValueCurveAtTime(fin, at, first ? 2.5 : XF);
@@ -883,6 +887,7 @@ window.Sound = (function () {
       const el = new Audio(C.BATTLE_MUSIC_SRC);
       el.loop = true;
       el.volume = 0.85;
+      try { el.playbackRate = battleRate; el.preservesPitch = false; } catch (e) { /* ignore */ }
       el.setAttribute('playsinline', '');
       el.play().catch(() => {});
       B.el = el;
@@ -921,6 +926,128 @@ window.Sound = (function () {
     o.stop(t + 0.3);
     noiseBurst(sfx, t, 0.2, 1200, 0.7, 0.2, 'bandpass');
     heartbeat(0.35, 0.13);
+  }
+
+  // facada: o "shhk" da lâmina e um baque molhado
+  function stab() {
+    if (!ctx || ended) return;
+    const t = now();
+    noiseBurst(sfx, t, 0.09, 5200, 1.2, 0.32, 'highpass');
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(2600, t);
+    o.frequency.exponentialRampToValueAtTime(700, t + 0.08);
+    env(g, t, 0.05, 0.002, 0.08);
+    o.connect(g); g.connect(sfx);
+    o.start(t);
+    o.stop(t + 0.12);
+    noiseBurst(sfx, t + 0.07, 0.22, 380, 0.9, 0.34, 'lowpass');
+    noiseBurst(sfx, t + 0.09, 0.3, 1300, 3, 0.08);
+  }
+  // o coração rachando, partindo e se espatifando
+  function crack() {
+    if (!ctx || ended) return;
+    const t = now();
+    noiseBurst(master, t, 0.12, 2400, 2, 0.4, 'bandpass');
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(320, t);
+    o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+    env(g, t, 0.12, 0.002, 0.14);
+    o.connect(g); g.connect(master);
+    o.start(t);
+    o.stop(t + 0.2);
+  }
+  function heartShatter() {
+    if (!ctx || ended) return;
+    const t = now();
+    noiseBurst(master, t, 0.35, 3000, 0.8, 0.3, 'highpass');
+    for (let i = 0; i < 9; i++) {
+      const dt = i * 0.035 + Math.random() * 0.02;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'square';
+      o.frequency.value = 500 + Math.random() * 900;
+      env(g, t + dt, 0.05, 0.002, 0.07);
+      o.connect(g); g.connect(master);
+      o.start(t + dt);
+      o.stop(t + dt + 0.1);
+    }
+  }
+  // o coração se consertando (sobe, brilha)
+  function mend() {
+    if (!ctx || ended) return;
+    const t = now();
+    [392, 523.3, 659.3, 784].forEach((fq, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.value = fq;
+      env(g, t + i * 0.09, 0.08, 0.01, 0.6);
+      o.connect(g); g.connect(master);
+      o.start(t + i * 0.09);
+      o.stop(t + i * 0.09 + 0.7);
+    });
+  }
+  // fundo da pergunta: calmo e quente no "não", azedo no "sim"
+  let det = null;
+  function detPad(onNo) {
+    if (!ctx || ended) return;
+    const t = now();
+    if (!det) {
+      const mk = (freqs, type) => {
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        g.connect(master);
+        const os = freqs.map((fq) => {
+          const o = ctx.createOscillator();
+          o.type = type;
+          o.frequency.value = fq;
+          const v = ctx.createGain();
+          v.gain.value = 1 / freqs.length;
+          o.connect(v); v.connect(g);
+          o.start(t);
+          return o;
+        });
+        return { g, os };
+      };
+      det = { warm: mk([220, 277.2, 329.6, 440], 'sine'), sour: mk([233.1, 246.9, 349.2, 1975], 'triangle') };
+    }
+    det.warm.g.gain.setTargetAtTime(onNo ? 0.09 : 0.015, t, 0.5);
+    det.sour.g.gain.setTargetAtTime(onNo ? 0 : 0.05, t, 0.3);
+  }
+  function detStop() {
+    if (!det || !ctx) return;
+    const d = det;
+    det = null;
+    const t = now();
+    d.warm.g.gain.setTargetAtTime(0, t, 0.25);
+    d.sour.g.gain.setTargetAtTime(0, t, 0.1);
+    setTimeout(() => [...d.warm.os, ...d.sour.os].forEach((o) => { try { o.stop(); } catch (e) { /* ignore */ } }), 1500);
+  }
+  // celular vibrando no chão
+  function buzz() {
+    if (!ctx || ended) return;
+    const t = now();
+    for (let i = 0; i < 2; i++) {
+      const tt = t + i * 0.42;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      const f = ctx.createBiquadFilter();
+      o.type = 'sawtooth';
+      o.frequency.value = 150;
+      f.type = 'lowpass';
+      f.frequency.value = 420;
+      g.gain.setValueAtTime(0.0001, tt);
+      g.gain.linearRampToValueAtTime(0.13, tt + 0.02);
+      g.gain.setValueAtTime(0.13, tt + 0.3);
+      g.gain.linearRampToValueAtTime(0.0001, tt + 0.33);
+      o.connect(f); f.connect(g); g.connect(sfx);
+      o.start(tt);
+      o.stop(tt + 0.35);
+    }
   }
 
   // final da rota do sonho: só o zumbido no ouvido, crescendo
@@ -998,6 +1125,13 @@ window.Sound = (function () {
     hitDull,
     hitHurt,
     deathRing,
+    stab,
+    crack,
+    heartShatter,
+    mend,
+    detPad,
+    detStop,
+    buzz,
     get musicError() { return musicError; },
     get musicStarted() { return musicStarted; },
     get ready() { return !!ctx; },

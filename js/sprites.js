@@ -191,7 +191,11 @@ window.Sprites = (function () {
 
   // ---- rota do sonho ----
   // pele sem cor (morto)
-  const PAL_DEAD = Object.assign({}, PAL, { s: '#a9a5aa', S: '#86818c', H: '#2a2630' });
+  const PAL_DEAD = Object.assign({}, PAL, { s: '#a2a6b4', S: '#7b7f92', H: '#2a2630', W: '#e4e6ee', m: '#140e16', D: '#3c3d4c' });
+  // morto: olhos abertos e vazios (só o branco), boca entreaberta
+  function deadFace(rows) {
+    return rows.map((r, y) => (y === 8 ? r.replace(/e/g, 'D') : y === 9 ? r.replace(/e/g, 'W') : y === 10 ? r.slice(0, 7) + 'mm' + r.slice(9) : r));
+  }
   const S = {
     down: [build(DOWN), build(DOWN_W1), build(DOWN_W2)],
     up: [build(UP), build(UP_W1), build(UP_W2)],
@@ -206,7 +210,7 @@ window.Sprites = (function () {
     // deitado na cama (só cabeça e ombros; o cobertor é desenhado por cima)
     bedHead: build(DOWN.slice(0, 14)),
     bedHeadClosed: build(closeEyes(DOWN).slice(0, 14)),
-    bedHeadDead: build(closeEyes(DOWN).slice(0, 14), false, PAL_DEAD),
+    bedHeadDead: build(deadFace(DOWN).slice(0, 14), false, PAL_DEAD),
   };
   S.PAL = PAL;
   return S;

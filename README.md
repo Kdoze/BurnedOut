@@ -12,7 +12,11 @@ No computador do meu quarto há um easter egg (5%): um minigame de tiro tático,
 
 Depois de ler a conversa com a Amor no celular, tentar deitar na cama tem 5% de chance de abrir a
 **rota do sonho**: ele adormece, anda por um corredor escuro cheio de silhuetas, as mãos o pegam e
-começa uma luta que não dá para vencer. Ele acorda morto na cama.
+começa uma luta que não dá para vencer, contra a personificação do medo de não ser escolhido.
+Na primeira derrota o coração dele quebra e aparece a pergunta: voltar com a determinação?
+Ele mesmo implora pelo **NÃO**. Escolhendo **SIM**, o coração cola (com cicatriz) e a luta volta,
+muito mais pesada, até ele perder de novo. Nos dois casos ele termina morto na cama, com o
+celular vibrando no chão com as mensagens da Amor.
 
 ## Como jogar
 
@@ -57,7 +61,10 @@ Quase tudo que é texto ou tempo fica em **`js/config.js`**:
 - `MINIGAME_*`: chance do minigame no computador, folga de segurança antes do drop e frases do fim
 - `PHONE_AMOR`: a conversa com a Amor (as mensagens até 21:46)
 - `DREAM_CHANCE`, `DREAM_SAFE_GAP`, `BATTLE_*`: rota do sonho (chance na cama, música da luta, nomes da
-  criatura e todos os textos da batalha)
+  criatura e todos os textos da batalha: ataques, dano "fictício", respirar, pedir ajuda, fugir e as falas dela)
+- `BATTLE2`: os textos da segunda luta (depois de voltar com a determinação)
+- `DETERMINATION`: a pergunta depois do coração quebrar, as opções e as súplicas dele
+- `DEAD_NOTIFS`: as notificações da Amor no celular caído do lado da cama, no final
 
 Outros arquivos:
 
@@ -70,7 +77,8 @@ Outros arquivos:
 - `js/apparition.js`: a criatura que aparece de relance ao trocar de cômodo
 - `js/minigame.js`: o minigame CLUTCH (easter egg do computador)
 - `js/dream.js`: rota do sonho: o menino na cama, o corredor, as silhuetas e as mãos
-- `js/battle.js`: a luta contra Aquilo (a criatura, o retrato do menino, os comandos)
+- `js/battle.js`: a luta contra Aquilo (a criatura, a facada, o retrato do menino, os comandos,
+  o coração quebrando, a pergunta da determinação e a segunda luta)
 - `js/audio.js`: bips, música, drone/coração do final
 - `js/main.js`: estados do jogo (intro → exploração → queda → fim; ou cama → sonho → luta → morto → fim)
 

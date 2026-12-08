@@ -95,19 +95,49 @@ window.CONFIG = {
   BATTLE_MUSIC_SRC: 'assets/audio/acrophobia.mp3',
   // o que ele enfrenta não tem nome
   BATTLE_NAMES: ['Aquilo', 'Alguma coisa', 'algo que não deveria estar aqui', 'o que sobrou'],
+  // Ela é o medo de não ser escolhido. Fala dos amigos, da Isa e dele mesmo.
+  // {X} = um dos nomes dela; {V} = uma das vozes intrusivas; {D} = dano.
   BATTLE: {
     prompt: 'O que você vai fazer?',
     intro: ['Alguma coisa te encontrou.', 'Aquilo não deveria estar aqui.'],
     commands: ['LUTAR', 'RESPIRAR', 'PEDIR AJUDA', 'FUGIR'],
-    fight: ['seus punhos atravessam alguma coisa que não está ali.', '{X} nem percebe.', 'não acontece nada.', 'é como bater na escuridão.'],
-    breathe: ['você tenta respirar fundo.', 'o ar entra pela metade.'],
-    breatheFail: ['você tenta respirar.', 'o ar não vem.'],
+    attack: ['você ataca {X}.', 'você crava a faca em {X}.', 'você golpeia {X} com tudo.'],
+    // a faca não faz nada
+    fight: ['{X} nem percebe.', 'a faca atravessa como se nada estivesse ali.', 'não acontece nada.', 'é como cortar a escuridão.',
+      '{X} sorri com mais dentes.'],
+    // dano que parece de verdade... mas não é
+    fake: ['{X} sofre {D} de dano.'],
+    fakeAfter: ['...mas a ferida fecha sozinha.', '...e nada muda.', '{X} ri. não sentiu nada.', 'o corte some como se nunca tivesse existido.',
+      '{X} pergunta: "era isso?"', 'a barra volta a encher. sempre volta.'],
+    breathe: [
+      ['você tenta respirar fundo.', 'o ar entra pela metade.'],
+      ['você conta até quatro.', 'perde a conta no dois, mas o peito solta um pouco.'],
+      ['você puxa o ar devagar.', 'por um segundo, tudo fica mais quieto.'],
+      ['você tenta lembrar como se respira.', 'o corpo lembra, aos poucos.'],
+      ['você coloca a mão no peito e respira.', 'o coração desacelera um pouco.'],
+      ['você fecha os olhos e respira.', 'quando abre, ainda está aqui. mas você também.'],
+    ],
+    breatheFail: [
+      ['você tenta respirar.', 'o ar não vem.'],
+      ['você abre a boca.', 'nada entra.'],
+      ['o peito trava.', 'você não consegue puxar o ar.'],
+      ['você tenta respirar de novo.', 'cada respiração é mais curta que a outra.'],
+    ],
     help: [
       ['você tenta chamar a Isa.', 'a voz não sai.'],
       ['você procura o celular.', 'ele não está aqui.'],
       ['você grita por alguém.', 'ninguém vem.'],
+      ['você digita "tá acordado?" pra alguém.', 'a mensagem fica com um tique só.'],
+      ['você pensa em ligar pra Isa.', 'ela está na faculdade. você não quer atrapalhar.'],
+      ['você chama sua mãe.', 'a casa está vazia.'],
+      ['você abre o grupo dos amigos.', 'ninguém está online. ou ninguém quer estar.'],
+      ['você procura alguém pra chamar.', 'a lista é menor do que você lembrava.'],
+      ['você tenta pedir socorro.', 'sai só um sussurro.'],
     ],
-    run: ['não há para onde ir.', 'as mãos não deixam.', 'suas pernas não respondem.'],
+    run: [
+      'não há para onde ir.', 'as mãos não deixam.', 'suas pernas não respondem.', 'o corredor atrás de você não existe mais.',
+      'você corre, mas continua no mesmo lugar.', 'não tem porta. nunca teve.', 'você tenta acordar. não acorda.',
+    ],
     enemy: [
       '{X} aperta o seu peito.',
       '{X} sussurra: "{V}"',
@@ -115,10 +145,93 @@ window.CONFIG = {
       '{X} tira o ar dos seus pulmões.',
       'as mãos de {X} te seguram.',
       '{X} repete: "{V}"',
+      '{X} te mostra uma foto do rolê. todo mundo está nela. menos você.',
+      '{X} lembra: "eles criaram outro grupo. sem você."',
+      '{X} sussurra: "você é sempre a segunda opção."',
+      '{X} ri baixinho: "ninguém escolheria você primeiro."',
+      '{X} diz: "seus amigos só respondem por educação."',
+      '{X} lembra da última vez que te chamaram. faz tempo.',
+      '{X} pergunta: "se você sumisse, quanto tempo até eles notarem?"',
+      '{X} usa a sua voz: "eu não gosto de mim."',
+      '{X} diz: "até você escolheria outra pessoa."',
+      '{X} sussurra: "eles combinaram tudo no grupo. você viu depois."',
+      '{X} diz: "você só é lembrado quando falta alguém."',
+      '{X} sussurra: "ela vai perceber que pode ter coisa melhor."',
+      '{X} usa a sua voz: "eu sou demais pra todo mundo."',
+      '{X} diz: "você nunca é o primeiro de ninguém."',
     ],
     defeat: ['você não consegue mais levantar.', '{X} te puxa para baixo.'],
   },
-
+  // A segunda luta, depois de voltar com a determinação: tudo mais pesado.
+  BATTLE2: {
+    prompt: 'E agora? O que você vai fazer?',
+    intro: [
+      'Você voltou.',
+      '{X}: "voltou de novo com a sua determinação, só pra se ferir mais?"',
+      '{X} está maior agora. e sabe o seu nome.',
+    ],
+    commands: [['LUTAR', 'LUTAR?'], ['RESPIRAR', 'RESPIRAR'], ['PEDIR AJUDA', 'PRA QUEM?'], ['FUGIR', 'PRA ONDE?']],
+    fight: ['{X} abre a boca e a faca some lá dentro.', 'você erra. ou ela deixou você errar.', '{X} ri com a sua risada.',
+      'a faca entra. você sente o corte em você.'],
+    fakeAfter: ['...e o corte aparece no seu braço.', '...{X} devolve o golpe em você.', 'a ferida fecha. a sua, não.', '{X}: "de novo?"'],
+    breathe: [
+      ['você tenta respirar.', '{X} respira junto com você. no mesmo ritmo.'],
+      ['você conta até quatro.', '{X} conta junto. e continua contando.'],
+      ['você puxa o ar.', 'entra um pouco. só um pouco.'],
+    ],
+    breatheFail: [
+      ['você tenta respirar.', '{X} segura o ar dentro de você.'],
+      ['você abre a boca.', 'as mãos tampam.'],
+    ],
+    help: [
+      ['você pede ajuda.', '{X} responde por eles: "ocupado."'],
+      ['você chama alguém.', 'quem responde é a sua própria voz.'],
+      ['você chama a Isa.', '{X} imita a voz dela: "agora não."'],
+      ['você abre o grupo dos amigos.', 'a última mensagem é sua. de semanas atrás.'],
+      ['você chama seus amigos.', 'eles estão rindo de alguma coisa. não é com você.'],
+    ],
+    run: ['você já tentou isso.', 'não tem pra onde fugir de você mesmo.', '{X}: "fugir de novo? é isso que você faz."',
+      'você corre. ela já está lá.'],
+    enemy: [
+      '{X}: "você achou que voltar ia mudar alguma coisa?"',
+      '{X}: "ninguém pediu pra você voltar."',
+      '{X}: "eles não sentiram sua falta. nem perceberam."',
+      '{X}: "seus amigos estão felizes agora. sem você."',
+      '{X}: "você não é a escolha de ninguém. nem a sua."',
+      '{X}: "a Isa vai cansar. todo mundo cansa."',
+      '{X} sussurra com a voz dos seus amigos: "chama ele não."',
+      '{X}: "olha a sua determinação. que coisa triste."',
+      '{X}: "quantas vezes mais você vai voltar?"',
+      '{X} usa a sua voz: "o problema sou eu."',
+      '{X} te mostra todas as mensagens que você não teve coragem de mandar.',
+      '{X}: "você volta sempre. é por isso que ninguém te leva a sério."',
+      '{X}: "se você não existisse, ninguém ia ter que te escolher."',
+    ],
+    defeat: ['você não levanta mais.', '{X} fecha a boca.'],
+  },
+  // Na cama, morto: o celular no chão continua vibrando (at = segundos depois do corte)
+  DEAD_NOTIFS: [
+    { at: 1.4, from: 'Amor', m: 'amor?', time: '22:14' },
+    { at: 3.6, from: 'Amor', m: 'vc ta bem?', time: '22:41' },
+    { at: 5.6, from: 'Amor', m: 'me responde pfv', time: '23:05' },
+    { at: 7.4, from: 'Amor', m: 'chamada perdida', time: '23:32', call: true },
+  ],
+  // A pergunta depois da primeira derrota (o coração quebrado).
+  DETERMINATION: {
+    question: ['você ainda tem determinação.', 'quer voltar?'],
+    yes: 'SIM',
+    no: 'NÃO',
+    yesSub: 'sentir tudo de novo.',
+    noSub: 'descansar.',
+    // se ficar parado em cima do SIM, ele puxa você de volta (uma vez)
+    pull: 'não. fica aqui comigo.',
+    // ele mesmo, implorando pra você desistir
+    plead: ['por favor.', 'escolhe o não.', 'eu tô tão cansado.', 'deixa eu ficar aqui.', 'você não precisa me salvar.',
+      'não volta. dói.', 'só dessa vez, desiste por mim.', 'tá tudo bem parar.', 'eu não aguento de novo.'],
+    pleadYes: ['não...', 'por favor, não.', 'por que você quer que eu sinta isso de novo?', 'eu tô te pedindo.'],
+    afterNo: 'obrigado.',
+    afterYes: '...tá bom.',
+  },
   // Aparição: chance da criatura do espelho surgir longe dele ao entrar/sair de um cômodo
   APPARITION_CHANCE: 0.03,
 

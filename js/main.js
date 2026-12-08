@@ -670,8 +670,9 @@
       return;
     }
     if (state === 'battle') {
-      if (Battle.update(dt) === 'lost') {
-        // corta o sonho na hora: silêncio e preto
+      const r = Battle.update(dt);
+      if (r === 'lost' || r === 'giveup') {
+        // perdeu de vez (ou escolheu descansar): corta o sonho na hora, silêncio e preto
         Sound.battleStop(true);
         Battle.close();
         controls.classList.add('fade');
@@ -684,9 +685,18 @@
     if (state === 'cut' && stateT >= 0.9) {
       setState('dead');
       Sound.deathRing(9.5);
+      deadNotif = 0;
       return;
     }
-    if (state === 'dead' && stateT >= 9.5) endGame();
+    if (state === 'dead') {
+      // o celular no chão vibra com as mensagens dela. ele não atende.
+      const N = C.DEAD_NOTIFS;
+      while (deadNotif < N.length && stateT >= N[deadNotif].at) {
+        deadNotif++;
+        Sound.buzz();
+      }
+      if (stateT >= 9.5) endGame();
+    }
   }
 
   function endGame() {
@@ -844,6 +854,42 @@
   }
 
   const deadFocus = { x: W / 2, y: H / 2 };
+  let deadNotif = 0;
+  // quanto a tela do celular está acesa (acende a cada mensagem e vai apagando)
+  function phoneGlow(s) {
+    let g = 0.22;
+    for (const n of C.DEAD_NOTIFS) if (s >= n.at) g = Math.max(g, 1 - (s - n.at) / 2.2);
+    return Math.max(0.22, g);
+  }
+  // a notificação mais nova em cima do celular (as outras empilhadas atrás)
+  function drawNotifs(cam, s) {
+    const shown = C.DEAD_NOTIFS.filter((n) => s >= n.at);
+    if (!shown.length) return;
+    const p = { x: Dream.phoneAt.x - cam.x, y: Dream.phoneAt.y - cam.y };
+    const n = shown[shown.length - 1];
+    const age = s - n.at;
+    const a = Math.min(1, age / 0.3);
+    const w = 68, bh = 18;
+    const x0 = Math.round(p.x - 62), y = Math.round(p.y - 34 - Math.max(0, 1 - age / 0.3) * 5);
+    // as anteriores, atrás (bordas de cartão)
+    for (let i = Math.min(2, shown.length - 1); i >= 1; i--) {
+      ctx.fillStyle = i === 1 ? '#77737f' : '#4a4752';
+      ctx.fillRect(x0 + i * 2, y + bh - 1 + i * 2, w - i * 4, 2);
+    }
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#e9e7ee';
+    ctx.fillRect(x0, y, w, bh);
+    ctx.fillStyle = '#1b1922';
+    ctx.fillRect(x0 + 1, y + 1, w - 2, bh - 2);
+    ctx.fillStyle = n.call ? '#d84a4a' : '#4fc46e';
+    ctx.fillRect(x0 + 3, y + 3, 3, 3);
+    ctx.fillStyle = 'rgba(180,200,236,0.4)';
+    ctx.fillRect(Math.round(p.x), y + bh + 4, 1, Math.max(1, Math.round(p.y - 6 - (y + bh + 4))));
+    ctx.globalAlpha = 1;
+    Font.drawSmall(ctx, n.from, x0 + 8, y + 1, '#f2f0f6', { alpha: a });
+    Font.drawSmall(ctx, n.time, x0 + w - 3 - Font.measureSmall(n.time), y + 1, '#8a8694', { alpha: a });
+    Font.drawSmall(ctx, Font.fitSmall(n.m, w - 6), x0 + 3, y + 9, n.call ? '#e88a8a' : '#c8c4d2', { alpha: a });
+  }
   // o quarto com ele (em pé, na cama ou morto)
   function renderBedScene(mode, o) {
     const inBed = mode !== 'stand';
@@ -854,6 +900,7 @@
     World.draw(ctx, room, cam, lastT, W, H);
     if (inBed) {
       Dream.drawInBed(ctx, cam, mode, o.breath || 0);
+      if (o.onScene) o.onScene(cam);
       lastSprite = null;
     } else drawPlayer(cam, lastT, 0);
     const lights = [];
@@ -864,7 +911,8 @@
     }
     const hx = inBed ? Dream.bedCenter.x : player.x, hy = inBed ? Dream.bedCenter.y + 4 : player.y - 8;
     lights.push({ x: hx - cam.x, y: hy - cam.y, r: o.glow || 44, c: o.glowC || [0.85, 0.8, 0.82], i: o.glowI || 0.34 });
-    deadFocus.x = hx - cam.x;
+    for (const L of o.lights || []) lights.push({ x: L.x - cam.x, y: L.y - cam.y, r: L.r, c: L.c, i: L.i });
+    deadFocus.x = hx - cam.x - (o.focusDX || 0);
     deadFocus.y = hy - cam.y;
     const a = o.ambient || 1;
     Effects.post(ctx, {
@@ -877,6 +925,7 @@
       tint: o.tint,
     });
     World.drawEmissive(ctx, room, cam, lastT, (1 - (o.fade || 0)) * (o.emissive != null ? o.emissive : 1), playerCovers);
+    if (o.after) o.after(cam);
   }
 
   function renderSleep() {
@@ -914,6 +963,7 @@
     const s = stateT;
     // entra seco (sem fade), escuro, frio e parado; o quarto vai escurecendo junto com o zumbido
     const k = Math.min(1, s / 9.5);
+    const glow = phoneGlow(s);
     renderBedScene('dead', {
       fade: 0,
       center: true,
@@ -927,6 +977,13 @@
       noise: 0.05 + k * 0.08,
       emissive: 0.6,
       tint: [0.92, 0.96, 1.08],
+      focusDX: 18,
+      lights: [{ x: Dream.phoneAt.x, y: Dream.phoneAt.y, r: 30 + glow * 16, c: [0.62, 0.76, 1.0], i: 0.35 + glow * 0.75 }],
+      onScene: (cam) => Dream.drawFloorPhone(ctx, cam, glow),
+      after: (cam) => {
+        Dream.drawFloorPhoneScreen(ctx, cam, glow);
+        drawNotifs(cam, s);
+      },
     });
     drawOverlays(lastT, 0);
   }
