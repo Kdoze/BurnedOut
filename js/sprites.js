@@ -196,6 +196,9 @@ window.Sprites = (function () {
   function deadFace(rows) {
     return rows.map((r, y) => (y === 8 ? r.replace(/e/g, 'D') : y === 9 ? r.replace(/e/g, 'W') : y === 10 ? r.slice(0, 7) + 'mm' + r.slice(9) : r));
   }
+  function noLeftArm(rows) {
+    return rows.map((r, y) => (y >= 15 && y <= 18 ? '....' + (y === 18 ? 'kllllll' : r.slice(4, 11)) + r.slice(11) : r));
+  }
   const S = {
     down: [build(DOWN), build(DOWN_W1), build(DOWN_W2)],
     up: [build(UP), build(UP_W1), build(UP_W2)],
@@ -207,10 +210,11 @@ window.Sprites = (function () {
     // busto (reflexo no espelho): cabeça e ombros
     bust: build(DOWN.slice(0, 18), true),
     bustBlink: build(closeEyes(DOWN).slice(0, 18), true),
-    // deitado na cama (só cabeça e ombros; o cobertor é desenhado por cima)
-    bedHead: build(DOWN.slice(0, 14)),
-    bedHeadClosed: build(closeEyes(DOWN).slice(0, 14)),
-    bedHeadDead: build(deadFace(DOWN).slice(0, 14), false, PAL_DEAD),
+    // deitado na cama: cabeça, tronco e braços ao lado do corpo (o cobertor cobre da cintura pra baixo)
+    bedBody: build(DOWN.slice(0, 19)),
+    bedBodyClosed: build(closeEyes(DOWN).slice(0, 19)),
+    // morto: o braço esquerdo não está do lado do corpo (está esticado, desenhado à parte)
+    bedBodyDead: build(noLeftArm(deadFace(DOWN)).slice(0, 19), false, PAL_DEAD),
   };
   S.PAL = PAL;
   return S;

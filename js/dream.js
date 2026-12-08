@@ -160,43 +160,31 @@ window.Dream = (function () {
   // mode: 'awake' | 'closed' | 'dead'; breath: 0..1
   function drawInBed(ctx, cam, mode, breath) {
     const bx = BED.x - cam.x, by = BED.y - cam.y;
-    const head = mode === 'dead' ? Sprites.bedHeadDead : mode === 'closed' ? Sprites.bedHeadClosed : Sprites.bedHead;
-    const rise = mode === 'dead' ? 0 : Math.round(breath);
-    // cabeça no travesseiro
-    ctx.drawImage(head, bx + 16, by + 2);
-    // cobertor por cima do corpo
-    const top = by + 15 - rise;
-    R(ctx, bx + 3, top, BED.w - 6, BED.h - 22 + rise, BED.blanket);
-    R(ctx, bx + 3, top, BED.w - 6, 3, '#e2dcd2'); // lençol dobrado
-    R(ctx, bx + 3, top + 3, BED.w - 6, 1, '#2c3348');
-    for (let j = 14; j < BED.h - 30; j += 10) R(ctx, bx + 6 + ((j * 7) % 11), top + j, 16, 1, 'rgba(0,0,0,0.3)');
-    R(ctx, bx + 22, top + 4, 1, 40, 'rgba(0,0,0,0.25)'); // corpo embaixo
-    R(ctx, bx + 26, top + 4, 1, 40, 'rgba(255,255,255,0.06)');
-    // braços por cima do cobertor, junto do corpo (mesmo tamanho do sprite em pé)
     const dead = mode === 'dead';
-    const skin = dead ? '#a2a6b4' : '#c48a60';
-    const skinD = dead ? '#7b7f92' : '#9b6442';
-    for (const [ax, out] of [[bx + 18, bx + 17], [bx + 28, bx + 30]]) {
-      if (dead && ax === bx + 18) continue; // morto, esse braço caiu pra fora da cama
-      R(ctx, out, top, 1, 7, '#0b080f');
-      for (let j = 0; j < 5; j++) R(ctx, ax, top + j, 2, 1, j % 2 ? '#5b2b8e' : '#b892ea');
-      R(ctx, ax, top + 5, 2, 2, skin);
-      R(ctx, ax + (out < ax ? 1 : 0), top + 6, 1, 1, skinD);
-    }
+    const body = dead ? Sprites.bedBodyDead : mode === 'closed' ? Sprites.bedBodyClosed : Sprites.bedBody;
+    const rise = dead ? 0 : Math.round(breath);
+    // ele: cabeça no travesseiro, camisa, braços do lado do corpo
+    ctx.drawImage(body, bx + 16, by + 2);
+    // cobertor da cintura pra baixo (sobe e desce com a respiração)
+    const top = by + 21 - rise;
+    R(ctx, bx + 3, top, BED.w - 6, BED.h - 27 + rise, BED.blanket);
+    R(ctx, bx + 3, top, BED.w - 6, 2, '#4f5a7c'); // a borda dobrada do próprio cobertor
+    R(ctx, bx + 3, top + 2, BED.w - 6, 1, '#2c3348');
+    for (let j = 10; j < BED.h - 36; j += 10) R(ctx, bx + 6 + ((j * 7) % 11), top + j, 16, 1, 'rgba(0,0,0,0.3)');
+    R(ctx, bx + 22, top + 3, 1, 34, 'rgba(0,0,0,0.25)'); // pernas embaixo
+    R(ctx, bx + 26, top + 3, 1, 34, 'rgba(255,255,255,0.06)');
     if (dead) {
-      // o braço esquerdo largado por cima do cobertor, pendurado pra fora da cama
-      const y = top + 2;
-      R(ctx, bx + 1, y - 1, 17, 1, '#0b080f');
-      R(ctx, bx + 1, y + 2, 17, 1, '#0b080f');
-      for (let x = bx + 11; x < bx + 18; x++) R(ctx, x, y, 1, 2, (x - bx) % 2 ? '#5b2b8e' : '#b892ea'); // manga listrada
-      R(ctx, bx + 2, y, 9, 2, skin); // antebraço
-      R(ctx, bx + 2, y + 1, 9, 1, skinD);
-      // a mão caindo pela beira (mais escura: está pra baixo, na sombra)
-      R(ctx, bx - 3, y, 5, 4, '#0b080f');
-      R(ctx, bx - 2, y + 1, 3, 2, skinD);
-      R(ctx, bx - 2, y + 3, 1, 3, '#5d6072');
-      R(ctx, bx, y + 3, 1, 4, '#5d6072');
-      R(ctx, bx - 1, y + 3, 1, 2, '#4a4c5c');
+      // o braço esquerdo esticado pro lado, na direção do celular (tamanho normal de braço)
+      const y = by + 16, sx = bx + 17; // ombro
+      R(ctx, sx - 9, y - 1, 9, 1, '#0b080f');
+      R(ctx, sx - 9, y + 2, 9, 1, '#0b080f');
+      for (let x = sx - 5; x < sx; x++) R(ctx, x, y, 1, 2, (sx - x) % 2 ? '#5b2b8e' : '#b892ea'); // manga listrada
+      R(ctx, sx - 6, y, 1, 2, '#0b080f'); // punho
+      // a mão, aberta, largada
+      R(ctx, sx - 10, y - 1, 1, 4, '#0b080f');
+      R(ctx, sx - 9, y, 3, 2, '#a2a6b4');
+      R(ctx, sx - 9, y + 1, 3, 1, '#7b7f92');
+      R(ctx, sx - 10, y + 2, 1, 1, '#7b7f92'); // um dedo caído
     }
   }
   // o celular no chão, do lado da cama (cai da mão dele). glow: 0..1 (tela acesa)
