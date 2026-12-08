@@ -93,8 +93,13 @@ window.CONFIG = {
   DREAM_CHANCE: 0.05,
   DREAM_SAFE_GAP: 7, // não adormece em cima do drop (s antes de TREMBLE_AT)
   BATTLE_MUSIC_SRC: 'assets/audio/acrophobia.mp3',
-  // o que ele enfrenta não tem nome
-  BATTLE_NAMES: ['Aquilo', 'Alguma coisa', 'algo que não deveria estar aqui', 'o que sobrou'],
+  // o que ele enfrenta não tem nome: cada fala chama de um jeito (minúsculo; no começo da
+  // frase vira maiúsculo sozinho, e "de"/"em" + nome viram "daquilo", "nisso", "do que sobrou"...)
+  BATTLE_NAMES: [
+    'aquilo', 'alguma coisa', 'algo', 'isso', 'essa coisa', 'aquela coisa', 'o que quer que seja isso',
+    'algo que não deveria estar aqui', 'o que sobrou', 'a coisa sem rosto', 'o que ninguém escolheu',
+    'o medo de não ser escolhido',
+  ],
   // Ela é o medo de não ser escolhido. Fala dos amigos, da Isa e dele mesmo.
   // {X} = um dos nomes dela; {V} = uma das vozes intrusivas; {D} = dano.
   BATTLE: {
@@ -104,11 +109,17 @@ window.CONFIG = {
     attack: ['você ataca {X}.', 'você crava a faca em {X}.', 'você golpeia {X} com tudo.'],
     // a faca não faz nada
     fight: ['{X} nem percebe.', 'a faca atravessa como se nada estivesse ali.', 'não acontece nada.', 'é como cortar a escuridão.',
-      '{X} sorri com mais dentes.'],
+      '{X} sorri com mais dentes.', 'a faca passa direto. nem ela te nota.', '{X} boceja.'],
     // dano que parece de verdade... mas não é
     fake: ['{X} sofre {D} de dano.'],
     fakeAfter: ['...mas a ferida fecha sozinha.', '...e nada muda.', '{X} ri. não sentiu nada.', 'o corte some como se nunca tivesse existido.',
-      '{X} pergunta: "era isso?"', 'a barra volta a encher. sempre volta.'],
+      '{X} pergunta: "era isso?"', 'a barra volta a encher. sempre volta.', '{X}: "nem a sua faca te leva a sério."'],
+    // o que {V} pode ser (junto com os pensamentos intrusivos do jogo)
+    voices: [
+      'ninguém vai te escolher.', 'você é o que sobra.', 'eles têm uns aos outros.', 'você é o plano b de todo mundo.',
+      'ela vai escolher outro.', 'ninguém guardou lugar pra você.', 'você é só mais um no grupo.', 'eles nem vão notar.',
+      'sempre tem alguém melhor.', 'você chegou tarde. sempre chega.',
+    ],
     breathe: [
       ['você tenta respirar fundo.', 'o ar entra pela metade.'],
       ['você conta até quatro.', 'perde a conta no dois, mas o peito solta um pouco.'],
@@ -133,6 +144,8 @@ window.CONFIG = {
       ['você abre o grupo dos amigos.', 'ninguém está online. ou ninguém quer estar.'],
       ['você procura alguém pra chamar.', 'a lista é menor do que você lembrava.'],
       ['você tenta pedir socorro.', 'sai só um sussurro.'],
+      ['você manda "alguém acordado?" no grupo.', 'três pessoas visualizam. ninguém responde.'],
+      ['você liga pro seu melhor amigo.', 'ele recusa. depois manda "te ligo depois".'],
     ],
     run: [
       'não há para onde ir.', 'as mãos não deixam.', 'suas pernas não respondem.', 'o corredor atrás de você não existe mais.',
@@ -159,8 +172,23 @@ window.CONFIG = {
       '{X} sussurra: "ela vai perceber que pode ter coisa melhor."',
       '{X} usa a sua voz: "eu sou demais pra todo mundo."',
       '{X} diz: "você nunca é o primeiro de ninguém."',
+      '{X} lembra: "na educação física, você era o último a ser escolhido."',
+      '{X} sussurra: "eles só te chamam quando alguém desmarca."',
+      '{X} te mostra os stories. todo mundo junto. ninguém te chamou.',
+      '{X} diz: "você sempre manda mensagem primeiro. já reparou?"',
+      '{X} pergunta: "se tivessem que escolher, você acha que seria você?"',
+      '{X} sussurra: "a Isa conhece gente mais interessante todo dia."',
+      '{X} diz: "você é fácil de substituir."',
+      '{X} lembra: "a conversa continuou depois que você saiu. ninguém sentiu falta."',
+      '{X} diz: "te chamaram por pena. você sabe."',
+      '{X} sussurra: "quando dividem os times, sobra você."',
+      '{X} lê em voz alta: "visualizado às 21:40."',
+      '{X} diz: "ninguém tem você como melhor amigo."',
+      '{X} pergunta: "quem te escolheria, sabendo como você é por dentro?"',
+      '{X} usa a sua voz: "eu sou sempre o plano b."',
+      '{X} sussurra: "eles riem mais quando você não está."',
     ],
-    defeat: ['você não consegue mais levantar.', '{X} te puxa para baixo.'],
+    // (na primeira derrota não tem fala: a vida zera e corta seco para o coração)
   },
   // A segunda luta, depois de voltar com a determinação: tudo mais pesado.
   BATTLE2: {
@@ -206,8 +234,18 @@ window.CONFIG = {
       '{X} te mostra todas as mensagens que você não teve coragem de mandar.',
       '{X}: "você volta sempre. é por isso que ninguém te leva a sério."',
       '{X}: "se você não existisse, ninguém ia ter que te escolher."',
+      '{X}: "escolheram. de novo. não foi você."',
+      '{X}: "você voltou. ninguém estava esperando."',
+      '{X}: "a Isa só fica porque ainda não percebeu."',
+      '{X} conta nos dedos quem escolheria você. a mão continua fechada.',
+      '{X}: "você gosta mais deles do que eles de você. sempre foi assim."',
+      '{X} imita a voz da Isa: "acho que a gente precisa conversar."',
+      '{X}: "nem aqui, no seu sonho, alguém veio te buscar."',
+      '{X}: "você é o amigo que eles têm por costume."',
+      '{X}: "sempre tem alguém melhor. sempre vai ter."',
     ],
-    defeat: ['você não levanta mais.', '{X} fecha a boca.'],
+    // a segunda derrota (a última fala fica na tela até cortar)
+    defeat: ['você não consegue mais levantar.', '{X} te puxa para baixo.', '{X} fecha a boca.'],
   },
   // Na cama, morto: o celular no chão continua vibrando (at = segundos depois do corte)
   DEAD_NOTIFS: [

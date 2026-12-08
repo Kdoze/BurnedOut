@@ -13,7 +13,8 @@ No computador do meu quarto há um easter egg (5%): um minigame de tiro tático,
 Depois de ler a conversa com a Amor no celular, tentar deitar na cama tem 5% de chance de abrir a
 **rota do sonho**: ele adormece, anda por um corredor escuro cheio de silhuetas, as mãos o pegam e
 começa uma luta que não dá para vencer, contra a personificação do medo de não ser escolhido.
-Na primeira derrota o coração dele quebra e aparece a pergunta: voltar com a determinação?
+Na primeira derrota, sem fala nenhuma, a vida zera e corta seco para o coração dele quebrando, e aparece a
+pergunta: voltar com a determinação?
 Ele mesmo implora pelo **NÃO**. Escolhendo **SIM**, o coração cola (com cicatriz) e a luta volta,
 muito mais pesada, até ele perder de novo. Nos dois casos ele termina morto na cama, com o
 celular vibrando no chão com as mensagens da Amor.
@@ -61,8 +62,9 @@ Quase tudo que é texto ou tempo fica em **`js/config.js`**:
 - `MINIGAME_*`: chance do minigame no computador, folga de segurança antes do drop e frases do fim
 - `PHONE_AMOR`: a conversa com a Amor (as mensagens até 21:46)
 - `DREAM_CHANCE`, `DREAM_SAFE_GAP`, `BATTLE_*`: rota do sonho (chance na cama, música da luta, nomes da
-  criatura e todos os textos da batalha: ataques, dano "fictício", respirar, pedir ajuda, fugir e as falas dela)
-- `BATTLE2`: os textos da segunda luta (depois de voltar com a determinação)
+  criatura — "aquilo", "isso", "o que sobrou"... — e todos os textos da batalha: ataques, dano "fictício",
+  respirar, pedir ajuda, fugir, as falas dela e as vozes `{V}` do medo de não ser escolhido)
+- `BATTLE2`: os textos da segunda luta (depois de voltar com a determinação) e as falas da derrota final
 - `DETERMINATION`: a pergunta depois do coração quebrar, as opções e as súplicas dele
 - `DEAD_NOTIFS`: as notificações da Amor no celular caído do lado da cama, no final
 

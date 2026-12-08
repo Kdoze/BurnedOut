@@ -28,12 +28,25 @@ window.Battle = (function () {
   const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
   // ---------------- textos ----------------
-  const SHORT_VOICES = C.INTRUSIVE.filter((v) => [...v].length <= 40);
+  const SHORT_VOICES = C.INTRUSIVE.filter((v) => [...v].length <= 40).concat(C.BATTLE.voices || []);
   const BG_WORDS = C.INTRUSIVE.filter((v) => [...v].length <= 34);
+  // "de"/"em" + nome: daquilo, nisso, da coisa, no que sobrou...
+  const CONTRACT = {
+    de: { o: 'do', a: 'da', aquilo: 'daquilo', aquela: 'daquela', isso: 'disso', essa: 'dessa' },
+    em: { o: 'no', a: 'na', aquilo: 'naquilo', aquela: 'naquela', isso: 'nisso', essa: 'nessa' },
+  };
+  function nameAfter(prep, name) {
+    const [first, ...rest] = name.split(' ');
+    const c = CONTRACT[prep][first];
+    return c ? [c, ...rest].join(' ') : prep + ' ' + name;
+  }
   function fmt(s, D) {
-    let out = s.replace(/\{X\}/g, () => pick(C.BATTLE_NAMES)).replace(/\{V\}/g, () => pick(SHORT_VOICES));
+    let out = s.replace(/\b(de|em) \{X\}|\{X\}/g, (m, prep) => {
+      const n = deal(C.BATTLE_NAMES);
+      return prep ? nameAfter(prep, n) : n;
+    });
+    out = out.replace(/\{V\}/g, () => pick(SHORT_VOICES));
     if (D != null) out = out.replace(/\{D\}/g, String(D));
-    out = out.replace(/\bde o que sobrou/g, 'do que sobrou');
     return out.charAt(0).toUpperCase() + out.slice(1);
   }
   // o texto da luta atual (a segunda usa os dela quando tem)
@@ -64,10 +77,9 @@ window.Battle = (function () {
   // =====================================================================
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   function buildBg(a, b, seed) {
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const x = c.getContext('2d');
+    return Pre.make(W, H, (x) => paintBg(x, a, b, seed));
+  }
+  function paintBg(x, a, b, seed) {
     const img = x.createImageData(W, H);
     const d = img.data;
     const r = rng(seed);
@@ -93,7 +105,6 @@ window.Battle = (function () {
         d[i + 3] = 255;
       }
     x.putImageData(img, 0, 0);
-    return c;
   }
   const BG1 = buildBg([2, 2, 6], [16, 22, 44], 41);
   const BG2 = buildBg([4, 0, 1], [50, 6, 12], 43);
@@ -149,76 +160,67 @@ window.Battle = (function () {
   // quadros da massa (um preto só, com o contorno de fora fervendo) + o "negativo" do susto
   const frames = [];
   let negative = null;
-  (function buildMass() {
-    for (let k = 0; k < BOIL; k++) {
-      const c = document.createElement('canvas');
-      c.width = MW;
-      c.height = MH;
-      const x = c.getContext('2d');
-      x.imageSmoothingEnabled = false;
-      for (const f of FIG) {
-        const j = f.j[k];
-        x.save();
-        x.translate(Math.round(f.x + j.dx), Math.round(f.y + j.dy));
-        x.rotate(f.rot + j.dr);
-        x.scale(f.fl * f.sc, f.sy * f.sc);
-        x.drawImage(Dream.SIL[f.v][0].c, -8, -26);
-        x.restore();
-      }
-      const img = x.getImageData(0, 0, MW, MH);
-      const d = img.data;
-      const N = MW * MH;
-      const solid = new Uint8Array(N);
-      for (let i = 0; i < N; i++) solid[i] = d[i * 4 + 3] > 40 ? 1 : 0;
-      // o que é "fora": inunda a partir das bordas (buracos de dentro viram corpo)
-      const out = new Uint8Array(N);
-      const stack = [];
-      for (let px = 0; px < MW; px++) { stack.push(px); stack.push((MH - 1) * MW + px); }
-      for (let py = 0; py < MH; py++) { stack.push(py * MW); stack.push(py * MW + MW - 1); }
-      while (stack.length) {
-        const i = stack.pop();
-        if (out[i] || solid[i]) continue;
-        out[i] = 1;
-        const px = i % MW, py = (i / MW) | 0;
-        if (px > 0) stack.push(i - 1);
-        if (px < MW - 1) stack.push(i + 1);
-        if (py > 0) stack.push(i - MW);
-        if (py < MH - 1) stack.push(i + MW);
-      }
-      const isOut = (px, py) => px < 0 || py < 0 || px >= MW || py >= MH || out[py * MW + px];
-      const type = new Uint8Array(N); // 0 fora, 1 corpo, 2 contorno, 3 sombra do contorno
-      for (let py = 0; py < MH; py++)
-        for (let px = 0; px < MW; px++) {
-          if (isOut(px, py)) continue;
-          const edge = isOut(px - 1, py) || isOut(px + 1, py) || isOut(px, py - 1) || isOut(px, py + 1);
-          const edge2 = !edge && (isOut(px - 2, py) || isOut(px + 2, py) || isOut(px, py - 2));
-          type[py * MW + px] = edge ? 2 : edge2 ? 3 : 1;
-        }
-      for (let i = 0; i < N; i++) {
-        const t = type[i];
-        const o = i * 4;
-        if (!t) { d[o + 3] = 0; continue; }
-        const col = t === 1 ? [1, 1, 3] : t === 2 ? [34, 44, 84] : [10, 12, 26];
-        d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
-      }
-      x.putImageData(img, 0, 0);
-      frames.push(c);
-      if (k === 0) {
-        const n = document.createElement('canvas');
-        n.width = MW;
-        n.height = MH;
-        const nx = n.getContext('2d');
-        const ni = nx.createImageData(MW, MH);
-        for (let i = 0; i < N; i++) {
-          if (!type[i]) continue;
-          const v = type[i] === 2 ? 0 : 214;
-          ni.data[i * 4] = v; ni.data[i * 4 + 1] = v - 6; ni.data[i * 4 + 2] = v + 8; ni.data[i * 4 + 3] = 255;
-        }
-        nx.putImageData(ni, 0, 0);
-        negative = n;
-      }
+  function paintMass(x, k) {
+    x.imageSmoothingEnabled = false;
+    for (const f of FIG) {
+      const j = f.j[k];
+      x.save();
+      x.translate(Math.round(f.x + j.dx), Math.round(f.y + j.dy));
+      x.rotate(f.rot + j.dr);
+      x.scale(f.fl * f.sc, f.sy * f.sc);
+      x.drawImage(Dream.SIL[f.v][0].c, -8, -26);
+      x.restore();
     }
-  })();
+    const img = x.getImageData(0, 0, MW, MH);
+    const d = img.data;
+    const N = MW * MH;
+    const solid = new Uint8Array(N);
+    for (let i = 0; i < N; i++) solid[i] = d[i * 4 + 3] > 40 ? 1 : 0;
+    // o que é "fora": inunda a partir das bordas (buracos de dentro viram corpo)
+    const out = new Uint8Array(N);
+    const stack = [];
+    for (let px = 0; px < MW; px++) { stack.push(px); stack.push((MH - 1) * MW + px); }
+    for (let py = 0; py < MH; py++) { stack.push(py * MW); stack.push(py * MW + MW - 1); }
+    while (stack.length) {
+      const i = stack.pop();
+      if (out[i] || solid[i]) continue;
+      out[i] = 1;
+      const px = i % MW, py = (i / MW) | 0;
+      if (px > 0) stack.push(i - 1);
+      if (px < MW - 1) stack.push(i + 1);
+      if (py > 0) stack.push(i - MW);
+      if (py < MH - 1) stack.push(i + MW);
+    }
+    const isOut = (px, py) => px < 0 || py < 0 || px >= MW || py >= MH || out[py * MW + px];
+    const type = new Uint8Array(N); // 0 fora, 1 corpo, 2 contorno, 3 sombra do contorno
+    for (let py = 0; py < MH; py++)
+      for (let px = 0; px < MW; px++) {
+        if (isOut(px, py)) continue;
+        const edge = isOut(px - 1, py) || isOut(px + 1, py) || isOut(px, py - 1) || isOut(px, py + 1);
+        const edge2 = !edge && (isOut(px - 2, py) || isOut(px + 2, py) || isOut(px, py - 2));
+        type[py * MW + px] = edge ? 2 : edge2 ? 3 : 1;
+      }
+    for (let i = 0; i < N; i++) {
+      const t = type[i];
+      const o = i * 4;
+      if (!t) { d[o + 3] = 0; continue; }
+      const col = t === 1 ? [1, 1, 3] : t === 2 ? [34, 44, 84] : [10, 12, 26];
+      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+  }
+  for (let k = 0; k < BOIL; k++) frames.push(Pre.make(MW, MH, (x) => paintMass(x, k)));
+  // o negativo sai do primeiro quadro: contorno (cor 34,44,84) vira preto, o resto vira branco
+  negative = Pre.make(MW, MH, (nx) => {
+    const src = Pre.ctx(frames[0]).getImageData(0, 0, MW, MH).data;
+    const ni = nx.createImageData(MW, MH);
+    for (let i = 0; i < MW * MH; i++) {
+      if (!src[i * 4 + 3]) continue;
+      const v = src[i * 4] === 34 ? 0 : 214;
+      ni.data[i * 4] = v; ni.data[i * 4 + 1] = v - 6; ni.data[i * 4 + 2] = v + 8; ni.data[i * 4 + 3] = 255;
+    }
+    nx.putImageData(ni, 0, 0);
+  });
 
   // olhos: um par em cada cabeça que dá pra ver (menos onde fica o sorriso)
   const DOTS = [];
@@ -234,10 +236,8 @@ window.Battle = (function () {
   //  tortos, e um sorriso largo demais, de dentes demais, rasgado nos cantos.
   // =====================================================================
   const FW = 150, FH = 120, FCX = 75, FEY = 30; // FEY = altura dos olhos
-  const faceC = document.createElement('canvas');
-  faceC.width = FW;
-  faceC.height = FH;
-  const faceX = faceC.getContext('2d');
+  const faceC = Pre.scratch(FW, FH);
+  const faceX = Pre.ctx(faceC);
   const faceImg = faceX.createImageData(FW, FH);
   const fd = faceImg.data;
   function fpx(x, y, c, a) {
@@ -615,17 +615,15 @@ window.Battle = (function () {
       for (const X of [E[0] - 3, E[1] + 3]) for (let Y = 23; Y < 23 + len; Y++) if (get(X, Y) !== 'k') set(X, Y, 't');
     }
     // pinta
-    const c = document.createElement('canvas');
-    c.width = PW;
-    c.height = PH;
-    const x = c.getContext('2d');
-    for (let y = 0; y < PH; y++)
-      for (let X = 0; X < PW; X++) {
-        const ch = g[y][X];
-        if (ch === '.') continue;
-        x.fillStyle = PCOL[ch];
-        x.fillRect(X, y, 1, 1);
-      }
+    const c = Pre.make(PW, PH, (x) => {
+      for (let y = 0; y < PH; y++)
+        for (let X = 0; X < PW; X++) {
+          const ch = g[y][X];
+          if (ch === '.') continue;
+          x.fillStyle = PCOL[ch];
+          x.fillRect(X, y, 1, 1);
+        }
+    });
     portCache[key] = c;
     return c;
   }
@@ -635,12 +633,8 @@ window.Battle = (function () {
 
   // ---------------- a faca ----------------
   const KA = -0.2; // ângulo da lâmina (aponta pra cima, pra direita)
-  const knife = document.createElement('canvas');
-  knife.width = 32;
-  knife.height = 12;
   const KTIP = { x: 28, y: 3 };
-  (function buildKnife() {
-    const x = knife.getContext('2d');
+  const knife = Pre.make(32, 12, (x) => {
     const ca = Math.cos(KA), sa = Math.sin(KA);
     const P = (i, off, c) => {
       x.fillStyle = c;
@@ -653,7 +647,7 @@ window.Battle = (function () {
       P(i, i < 26 ? 1 : 0, i >= 26 ? '#ffffff' : '#eef0f8');
       if (i < 20) P(i, -1, '#6f7382');
     }
-  })();
+  });
 
   // ---------------- poeira ----------------
   const dust = [];
@@ -860,9 +854,12 @@ window.Battle = (function () {
       st.hurt = 0.35;
       pop('-' + dmg, PX, CY + 8, '#ff5060');
       Sound.hitHurt();
+      // primeira derrota: sem fala nenhuma, a vida zera e corta seco para o coração
+      if (!r2 && st.hp <= 0) st.zeroT = 0;
     });
     step(() => {
       if (st.hp > 0) return;
+      if (!r2) { startHeart(); return; }
       st.phase = 'defeat';
       const D = T('defeat');
       say(fmt(D[0]), () => { st.stare = 1; st.down = true; });
@@ -870,8 +867,13 @@ window.Battle = (function () {
         st.lunge = 1.4;
         st.shake = 6;
         st.closeTo = 1.25;
-        if (r2) st.shut = true;
         Sound.hitHurt();
+      });
+      say(fmt(D[2]), () => {
+        st.lunge = 1;
+        st.shake = 4;
+        st.shut = true;
+        Sound.hitDull();
       }, true);
     });
   }
@@ -1006,6 +1008,16 @@ window.Battle = (function () {
     }
     tick(dt);
     if (st.result) return st.result;
+    if (st.zeroT != null) {
+      // a barra esvazia, o "você sofre N de dano." termina de aparecer... e corta seco pro coração
+      Input.consumeAction();
+      Input.consumeBack();
+      Input.consumeTap(W, H);
+      if (st.msg && !st.msg.done) typeStep(st.msg, st.msg.text, dt);
+      else st.zeroT += dt;
+      if (st.zeroT > 0.45) startHeart();
+      return null;
+    }
     let act = Input.consumeAction();
     Input.consumeBack();
     const tp = Input.consumeTap(W, H);
@@ -1066,6 +1078,7 @@ window.Battle = (function () {
   const HS = 4; // escala do coração
 
   function startHeart() {
+    st.zeroT = null;
     st.phase = 'heart';
     st.msg = null;
     st.queue = [];

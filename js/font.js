@@ -9,41 +9,39 @@
   const rowsN = Math.ceil(chars.length / COLS);
 
   // Atlas branco
-  const base = document.createElement('canvas');
-  base.width = COLS * CELL;
-  base.height = rowsN * CELL;
-  const bctx = base.getContext('2d');
-  const img = bctx.createImageData(base.width, base.height);
-  chars.forEach((c, i) => {
-    const hex = GLYPHS[c];
-    const gx = (i % COLS) * CELL;
-    const gy = Math.floor(i / COLS) * CELL;
-    for (let r = 0; r < 8; r++) {
-      const bits = parseInt(hex.substr(r * 2, 2), 16);
-      for (let b = 0; b < 8; b++) {
-        if (bits & (0x80 >> b)) {
-          const p = ((gy + r) * base.width + gx + b) * 4;
-          img.data[p] = img.data[p + 1] = img.data[p + 2] = 255;
-          img.data[p + 3] = 255;
+  const base = Pre.make(COLS * CELL, rowsN * CELL, (bctx, cv) => {
+    const img = bctx.createImageData(cv.width, cv.height);
+    chars.forEach((c, i) => {
+      const hex = GLYPHS[c];
+      const gx = (i % COLS) * CELL;
+      const gy = Math.floor(i / COLS) * CELL;
+      for (let r = 0; r < 8; r++) {
+        const bits = parseInt(hex.substr(r * 2, 2), 16);
+        for (let b = 0; b < 8; b++) {
+          if (bits & (0x80 >> b)) {
+            const p = ((gy + r) * cv.width + gx + b) * 4;
+            img.data[p] = img.data[p + 1] = img.data[p + 2] = 255;
+            img.data[p + 3] = 255;
+          }
         }
       }
-    }
+    });
+    bctx.putImageData(img, 0, 0);
   });
-  bctx.putImageData(img, 0, 0);
 
+  // cópia do atlas pintada de uma cor
+  function tint(src, color) {
+    return Pre.make(src.width, src.height, (x, c) => {
+      x.drawImage(src, 0, 0);
+      x.globalCompositeOperation = 'source-in';
+      x.fillStyle = color;
+      x.fillRect(0, 0, c.width, c.height);
+    });
+  }
   const tinted = {};
   function atlas(color) {
     if (tinted[color]) return tinted[color];
-    const c = document.createElement('canvas');
-    c.width = base.width;
-    c.height = base.height;
-    const x = c.getContext('2d');
-    x.drawImage(base, 0, 0);
-    x.globalCompositeOperation = 'source-in';
-    x.fillStyle = color;
-    x.fillRect(0, 0, c.width, c.height);
-    tinted[color] = c;
-    return c;
+    return (tinted[color] = tint(base, color));
   }
 
   // Largura (em px) de uma string com escala s
@@ -105,12 +103,8 @@
   const schars = Object.keys(SG);
   const sindex = {};
   schars.forEach((c, i) => (sindex[c] = i));
-  const sbase = document.createElement('canvas');
-  sbase.width = COLS * 8;
-  sbase.height = Math.ceil(schars.length / COLS) * SH;
-  {
-    const x = sbase.getContext('2d');
-    const im = x.createImageData(sbase.width, sbase.height);
+  const sbase = Pre.make(COLS * 8, Math.ceil(schars.length / COLS) * SH, (x, cv) => {
+    const im = x.createImageData(cv.width, cv.height);
     schars.forEach((c, i) => {
       const hex = SG[c][1];
       const gx = (i % COLS) * 8, gy = Math.floor(i / COLS) * SH;
@@ -118,27 +112,18 @@
         const bits = parseInt(hex.substr(r * 2, 2), 16);
         for (let b = 0; b < 8; b++) {
           if (bits & (0x80 >> b)) {
-            const p = ((gy + r) * sbase.width + gx + b) * 4;
+            const p = ((gy + r) * cv.width + gx + b) * 4;
             im.data[p] = im.data[p + 1] = im.data[p + 2] = im.data[p + 3] = 255;
           }
         }
       }
     });
     x.putImageData(im, 0, 0);
-  }
+  });
   const stinted = {};
   function satlas(color) {
     if (stinted[color]) return stinted[color];
-    const c = document.createElement('canvas');
-    c.width = sbase.width;
-    c.height = sbase.height;
-    const x = c.getContext('2d');
-    x.drawImage(sbase, 0, 0);
-    x.globalCompositeOperation = 'source-in';
-    x.fillStyle = color;
-    x.fillRect(0, 0, c.width, c.height);
-    stinted[color] = c;
-    return c;
+    return (stinted[color] = tint(sbase, color));
   }
   function sadv(ch) {
     const g = SG[ch] || SG['?'];

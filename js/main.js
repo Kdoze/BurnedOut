@@ -28,6 +28,8 @@
   buf.height = H;
   const ctx = buf.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = false;
+  // se o celular reiniciar a GPU (tela pisca), confere na hora os desenhos guardados
+  screen.addEventListener('contextrestored', () => Pre.check());
 
   World.prerender();
 

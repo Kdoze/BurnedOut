@@ -51,11 +51,7 @@ window.Apparition = (function () {
   // olho em amêndoa vertical: [linha, x inicial, x final]
   const EYE = [[4, 7, 7], [5, 6, 8], [6, 6, 8], [7, 5, 9], [8, 5, 9], [9, 6, 8], [10, 6, 8], [11, 7, 7]];
 
-  const body = document.createElement('canvas');
-  body.width = ROWS[0].length;
-  body.height = ROWS.length;
-  {
-    const x = body.getContext('2d');
+  const body = Pre.make(ROWS[0].length, ROWS.length, (x) => {
     ROWS.forEach((r, y) => {
       for (let i = 0; i < r.length; i++) {
         if (PAL[r[i]]) {
@@ -64,7 +60,7 @@ window.Apparition = (function () {
         }
       }
     });
-  }
+  });
 
   const HOLD = 1.25; // ~1 s visível depois do corte de entrada do cômodo
   const FADE = 0.8;

@@ -29,10 +29,9 @@ window.Minigame = (function () {
 
   // ---------------- cenário (desenhado uma vez) ----------------
   function buildBg() {
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const x = c.getContext('2d');
+    return Pre.make(W, H, paintBg);
+  }
+  function paintBg(x) {
     R(x, 0, 0, W, 42, '#2b3444'); // teto
     for (let i = 20; i < W; i += 60) { R(x, i, 6, 26, 3, '#dfe6f0'); R(x, i - 4, 9, 34, 1, 'rgba(220,230,240,0.25)'); }
     R(x, 0, 42, W, 60, '#b9a27c'); // parede do fundo
@@ -67,7 +66,6 @@ window.Minigame = (function () {
     x.ellipse(190, 150, 16, 6, 0, 0, Math.PI * 2);
     x.stroke();
     x.lineWidth = 1;
-    return c;
   }
 
   function crate(ctx, x, y, w, h) {

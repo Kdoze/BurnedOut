@@ -29,10 +29,6 @@ window.Dream = (function () {
   const SW = 16, SH = 26;
   // forma: v = variação do corpo, leg = 0 parado, 1/2 passo
   function makeSil(v, leg) {
-    const c = document.createElement('canvas');
-    c.width = SW;
-    c.height = SH;
-    const x = c.getContext('2d');
     const tall = [0, 1, -1, 2, 0, 1][v];
     const sw = [11, 12, 10, 13, 11, 12][v]; // ombros
     const hr = [3.6, 4.0, 3.4, 4.2, 3.8, 3.6][v]; // cabeça
@@ -63,14 +59,16 @@ window.Dream = (function () {
       }
       return false;
     };
-    for (let py = 0; py < SH; py++)
-      for (let px = 0; px < SW; px++) {
-        if (!inside(px, py)) continue;
-        // contorno levemente mais claro em cima/à esquerda (só aparece perto da luz)
-        const edge = !inside(px - 1, py) || !inside(px, py - 1);
-        x.fillStyle = edge ? '#26222f' : '#040306';
-        x.fillRect(px, py, 1, 1);
-      }
+    const c = Pre.make(SW, SH, (x) => {
+      for (let py = 0; py < SH; py++)
+        for (let px = 0; px < SW; px++) {
+          if (!inside(px, py)) continue;
+          // contorno levemente mais claro em cima/à esquerda (só aparece perto da luz)
+          const edge = !inside(px - 1, py) || !inside(px, py - 1);
+          x.fillStyle = edge ? '#26222f' : '#040306';
+          x.fillRect(px, py, 1, 1);
+        }
+    });
     return { c, ex: Math.round(hcx), ey: Math.round(hcy + 0.5) };
   }
   const NV = 6;

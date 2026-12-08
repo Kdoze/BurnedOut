@@ -1280,10 +1280,12 @@ window.World = (function () {
   function prerender() {
     const W = (COLS + PAD * 2) * T;
     const H = (ROWS + PAD * 2) * T;
-    full = document.createElement('canvas');
-    full.width = W;
-    full.height = H;
-    const ctx = full.getContext('2d');
+    full = Pre.make(W, H, (ctx) => paintFloor(ctx));
+    for (const id in ROOMS) roomCanvas[id] = Pre.make(W, H, (rx) => paintRoom(rx, id));
+  }
+
+  // piso e paredes da casa inteira (sempre igual: semente fixa)
+  function paintFloor(ctx) {
     const rand = rnd(1234);
     for (let y = 0; y < ROWS; y++)
       for (let x = 0; x < COLS; x++) {
@@ -1327,24 +1329,21 @@ window.World = (function () {
 
     // (objetos "na parede" são desenhados só no canvas do cômodo deles, mais abaixo)
 
-    for (const id in ROOMS) {
-      const rc = document.createElement('canvas');
-      rc.width = W;
-      rc.height = H;
-      const rx = rc.getContext('2d');
-      if (id === 'varanda') drawCity(rx);
-      for (const key of ROOMS[id].visible) {
-        const [tx, ty] = key.split(',').map(Number);
-        if (id === 'varanda' && ty === 2 && tx >= 1 && tx <= 11) continue; // parapeito
-        rx.drawImage(full, OX + tx * T, OY + ty * T, T, T, OX + tx * T, OY + ty * T, T, T);
-      }
-      if (id === 'varanda') {
-        drawFurniture(rx, F.find((f) => f.type === 'railing'));
-      }
-      // objetos na parede que pertencem a este cômodo (não vazam para o cômodo vizinho)
-      for (const f of F) if (f.onWall && f.room === id) drawFurniture(rx, f);
-      roomCanvas[id] = rc;
+  }
+
+  // o que se vê de dentro de um cômodo (recortado do mapa inteiro)
+  function paintRoom(rx, id) {
+    if (id === 'varanda') drawCity(rx);
+    for (const key of ROOMS[id].visible) {
+      const [tx, ty] = key.split(',').map(Number);
+      if (id === 'varanda' && ty === 2 && tx >= 1 && tx <= 11) continue; // parapeito
+      rx.drawImage(full, OX + tx * T, OY + ty * T, T, T, OX + tx * T, OY + ty * T, T, T);
     }
+    if (id === 'varanda') {
+      drawFurniture(rx, F.find((f) => f.type === 'railing'));
+    }
+    // objetos na parede que pertencem a este cômodo (não vazam para o cômodo vizinho)
+    for (const f of F) if (f.onWall && f.room === id) drawFurniture(rx, f);
   }
 
   function draw(ctx, roomId, cam, time, W, H) {

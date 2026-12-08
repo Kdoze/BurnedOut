@@ -132,20 +132,17 @@ window.Sprites = (function () {
     pal = pal || PAL;
     const h = rows.length;
     const w = rows[0].length;
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const x = c.getContext('2d');
-    for (let y = 0; y < h; y++) {
-      for (let i = 0; i < w; i++) {
-        const ch = rows[y][flip ? w - 1 - i : i];
-        if (ch !== '.' && pal[ch]) {
-          x.fillStyle = pal[ch];
-          x.fillRect(i, y, 1, 1);
+    return Pre.make(w, h, (x) => {
+      for (let y = 0; y < h; y++) {
+        for (let i = 0; i < w; i++) {
+          const ch = rows[y][flip ? w - 1 - i : i];
+          if (ch !== '.' && pal[ch]) {
+            x.fillStyle = pal[ch];
+            x.fillRect(i, y, 1, 1);
+          }
         }
       }
-    }
-    return c;
+    });
   }
 
   // olhos fechados
