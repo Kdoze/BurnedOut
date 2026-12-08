@@ -13,7 +13,11 @@
     creature: QS.has('creature'), // força a criatura no espelho
     apparition: QS.has('apparition'), // força a aparição em toda troca de cômodo
     minigame: QS.has('minigame'), // força o minigame no computador
+    // rota do sonho: ?dream força a chance na cama; ?dream=sleep|corridor|battle|dead pula direto
+    dream: QS.has('dream') ? QS.get('dream') || 'force' : null,
   };
+  // estados da rota do sonho (a música principal já morreu)
+  const DREAMY = ['sleep', 'dream', 'battle', 'cut', 'dead'];
 
   const screen = document.getElementById('screen');
   const sctx = screen.getContext('2d');
@@ -129,7 +133,7 @@
       }
     }
     // volta da pausa (dentro do gesto, exigência do iOS)
-    if (state === 'play' && paused) {
+    if ((state === 'play' || DREAMY.includes(state)) && paused) {
       paused = false;
       Sound.resumeAll();
       Input.clear();
@@ -148,7 +152,7 @@
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state === 'play') {
+    if (document.hidden && (state === 'play' || DREAMY.includes(state))) {
       paused = true;
       Sound.pauseAll();
       Input.releaseAll();
@@ -297,6 +301,14 @@
     if (f.action === 'phone') {
       Phone.open();
       return;
+    }
+    if (f.sleep) {
+      // tentou deitar: depois de ler a Isa, às vezes ele dorme de verdade (nunca perto da crise)
+      const safe = t < C.TREMBLE_AT - C.DREAM_SAFE_GAP;
+      if (safe && (Phone.readAmor || DEBUG.dream) && (DEBUG.dream || Math.random() < C.DREAM_CHANCE)) {
+        startSleep();
+        return;
+      }
     }
     if (f.action === 'pc') {
       // easter egg: às vezes abre o minigame (nunca perto da crise)
@@ -544,6 +556,18 @@
       return;
     }
 
+    if (DREAMY.includes(state)) {
+      if (paused) {
+        if (Input.consumeAction()) {
+          paused = false;
+          Sound.resumeAll();
+        }
+        return;
+      }
+      updateDream(dt);
+      return;
+    }
+
     if (state === 'play') {
       if (paused) {
         if (Input.consumeAction()) {
@@ -581,6 +605,88 @@
       layout();
     }
     if (DEBUG.t >= C.TREMBLE_AT) controls.classList.add('fade');
+    if (DEBUG.dream && DEBUG.dream !== 'force') jumpDream(DEBUG.dream);
+  }
+
+  // =====================================================================
+  //  ROTA DO SONHO: deita, dorme, corredor, batalha, acorda morto.
+  // =====================================================================
+  const SLEEP_END = 9.2;
+  const SLEEP_LINE = 'talvez se eu dormir, passa.';
+  const sleepLine = { chars: 0, acc: -0.2, done: false };
+  function startSleep() {
+    dialog = null;
+    Phone.close();
+    Minigame.close();
+    Mirror.reset();
+    Apparition.clear();
+    trans = null;
+    player.moving = false;
+    player.frame = 0;
+    shake = 0;
+    flash = 0;
+    pulse = 0;
+    throb = 0;
+    setState('sleep');
+    Sound.fadeOutMusic(5.5);
+    Sound.battleLoad();
+    controls.classList.add('fade');
+    Input.releaseAll();
+  }
+  function jumpDream(where) {
+    if (!DEBUG.nomusic) Sound.fadeOutMusic(0.3);
+    Sound.battleLoad();
+    if (where === 'corridor') {
+      Dream.start();
+      setState('dream');
+    } else if (where === 'battle') {
+      Battle.open();
+      setState('battle');
+      controls.classList.add('fade');
+    } else if (where === 'dead') {
+      controls.classList.add('fade');
+      setState('cut');
+    } else startSleep();
+  }
+
+  function updateDream(dt) {
+    if (state === 'sleep') {
+      Input.clear();
+      if (stateT > 1.6 && stateT < 6) typeStep(sleepLine, SLEEP_LINE, dt, 330);
+      if (stateT >= SLEEP_END) {
+        Dream.start();
+        setState('dream');
+        controls.classList.remove('fade');
+      }
+      return;
+    }
+    if (state === 'dream') {
+      if (Dream.update(dt) === 'grabbed') {
+        Dream.stop();
+        Battle.open();
+        setState('battle');
+        controls.classList.add('fade'); // na luta, toca direto nos comandos
+      }
+      return;
+    }
+    if (state === 'battle') {
+      if (Battle.update(dt) === 'lost') {
+        // corta o sonho na hora: silêncio e preto
+        Sound.battleStop(true);
+        Battle.close();
+        controls.classList.add('fade');
+        Input.releaseAll();
+        setState('cut');
+      }
+      return;
+    }
+    Input.clear();
+    if (state === 'cut' && stateT >= 0.9) {
+      setState('dead');
+      Sound.deathRing(9.5);
+      return;
+    }
+    if (state === 'dead' && stateT >= 9.5) endGame();
   }
 
   function endGame() {
@@ -737,6 +843,94 @@
     }
   }
 
+  const deadFocus = { x: W / 2, y: H / 2 };
+  // o quarto com ele (em pé, na cama ou morto)
+  function renderBedScene(mode, o) {
+    const inBed = mode !== 'stand';
+    const cx = inBed ? Dream.bedCenter.x : player.x, cy = inBed ? Dream.bedCenter.y + 34 : player.y;
+    const cam = o.center ? { x: Math.round(cx - W / 2), y: Math.round(Dream.bedCenter.y + 10 - H / 2) } : World.camera(room, cx, cy, W, H);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    World.draw(ctx, room, cam, lastT, W, H);
+    if (inBed) {
+      Dream.drawInBed(ctx, cam, mode, o.breath || 0);
+      lastSprite = null;
+    } else drawPlayer(cam, lastT, 0);
+    const lights = [];
+    for (const L of World.LIGHTS[room] || []) {
+      let i = L.i * (o.lamp != null ? o.lamp : 1);
+      if (L.kind === 'screen') i *= 0.85 + Math.random() * 0.15;
+      lights.push({ x: L.x - cam.x, y: L.y - cam.y, r: L.r, c: L.c, i, minX: L.minX != null ? L.minX - cam.x : undefined });
+    }
+    const hx = inBed ? Dream.bedCenter.x : player.x, hy = inBed ? Dream.bedCenter.y + 4 : player.y - 8;
+    lights.push({ x: hx - cam.x, y: hy - cam.y, r: o.glow || 44, c: o.glowC || [0.85, 0.8, 0.82], i: o.glowI || 0.34 });
+    deadFocus.x = hx - cam.x;
+    deadFocus.y = hy - cam.y;
+    const a = o.ambient || 1;
+    Effects.post(ctx, {
+      ambient: [0.3 * a, 0.33 * a, 0.5 * a],
+      lights,
+      desat: o.desat || 0,
+      vignette: o.vignette != null ? o.vignette : 0.4,
+      noise: o.noise || 0,
+      fade: o.fade || 0,
+      tint: o.tint,
+    });
+    World.drawEmissive(ctx, room, cam, lastT, (1 - (o.fade || 0)) * (o.emissive != null ? o.emissive : 1), playerCovers);
+  }
+
+  function renderSleep() {
+    const s = stateT;
+    if (s < 0.75) {
+      renderBedScene('stand', { fade: s / 0.75 });
+    } else if (s < 8.2) {
+      // deitado: pisca devagar, os olhos pesam e fecham
+      const blink = (s > 2.7 && s < 2.86) || (s > 4.1 && s < 4.32) || (s > 4.9 && s < 5.12) || s > 5.4;
+      const breath = (Math.sin(s * (2.4 - Math.min(1, s / 8) * 1.1)) + 1) / 2;
+      let fade = s < 1.6 ? 1 - (s - 0.75) / 0.85 : 0;
+      if (s > 5.6) fade = Math.min(1, (s - 5.6) / 2.6);
+      renderBedScene(blink ? 'closed' : 'awake', {
+        fade,
+        breath,
+        lamp: 1 - Math.max(0, (s - 4.5) / 3.5) * 0.6,
+        vignette: 0.5 + Math.max(0, s - 3) * 0.12,
+        desat: Math.max(0, s - 4) * 0.08,
+      });
+      // pensamento (some antes de apagar)
+      if (s > 1.6 && s < 6.2) {
+        const arr = [...SLEEP_LINE];
+        const txt = arr.slice(0, sleepLine.chars).join('');
+        const alpha = s > 5.4 ? Math.max(0, 1 - (s - 5.4) / 0.8) : 1;
+        Font.draw(ctx, txt, Math.round((W - Font.measure(SLEEP_LINE)) / 2), H - 22, '#b8b2c4', { alpha, shadow: '#000' });
+      }
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawOverlays(lastT, 0);
+  }
+
+  function renderDead() {
+    const s = stateT;
+    // entra seco (sem fade), escuro, frio e parado; o quarto vai escurecendo junto com o zumbido
+    const k = Math.min(1, s / 9.5);
+    renderBedScene('dead', {
+      fade: 0,
+      center: true,
+      ambient: 0.75 - k * 0.3,
+      lamp: 0.55 - k * 0.25,
+      glow: 34,
+      glowC: [0.7, 0.76, 0.92],
+      glowI: 0.95,
+      desat: 0.82,
+      vignette: 0.8 + k * 0.6,
+      noise: 0.05 + k * 0.08,
+      emissive: 0.6,
+      tint: [0.92, 0.96, 1.08],
+    });
+    drawOverlays(lastT, 0);
+  }
+
   function renderStart() {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
@@ -786,6 +980,16 @@
 
   function blit() {
     sctx.imageSmoothingEnabled = false;
+    if (state === 'dead') {
+      // a câmera vai chegando devagar no rosto dele
+      const k = Math.min(1, stateT / 9.5);
+      const z = 1 + 0.75 * k * k * (3 - 2 * k);
+      const sw = W / z, sh = H / z;
+      const cx = W / 2 + (deadFocus.x - W / 2) * k, cy = H / 2 + (deadFocus.y + 6 - H / 2) * k;
+      const sx = Math.max(0, Math.min(W - sw, cx - sw / 2)), sy = Math.max(0, Math.min(H - sh, cy - sh / 2));
+      sctx.drawImage(buf, sx, sy, sw, sh, 0, 0, screen.width, screen.height);
+      return;
+    }
     // a cada batida do coração a tela "pulsa" um pouquinho
     const z = state === 'play' && throb > 0 ? 1 + throb * (0.008 + despair(lastT) * 0.018) : 1;
     if (z > 1.0005) {
@@ -809,11 +1013,22 @@
       return; // para o loop
     }
     update(dt);
-    Input.setTapAdvances(state === 'play' && !!dialog);
+    Input.setTapAdvances((state === 'play' && !!dialog) || (state === 'battle' && Battle.showingText));
     if (state === 'play' && !paused) updateTransitionValue = updateTransition(dt);
     if (state === 'start') renderStart();
     else if (state === 'intro' || state === 'gap') renderIntro();
     else if (state === 'play') renderPlay();
+    else if (state === 'sleep') renderSleep();
+    else if (state === 'dream') {
+      Dream.render(ctx, Math.max(0, 1 - stateT / 2.5));
+      drawOverlays(lastT, 0);
+    } else if (state === 'battle') {
+      Battle.render(ctx);
+      drawOverlays(lastT, 0);
+    } else if (state === 'cut') {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H);
+    } else if (state === 'dead') renderDead();
     if (state === 'end') {
       sctx.fillStyle = '#000';
       sctx.fillRect(0, 0, screen.width, screen.height);

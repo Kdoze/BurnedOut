@@ -28,6 +28,14 @@ window.Phone = (function () {
   });
   let photoIdx = 0;
 
+  // conversa da Amor (a única que abre)
+  const AMOR = C.PHONE_AMOR;
+  const amorIdx = C.PHONE_CHATS.findIndex((c) => c.open === 'amor');
+  let readAmor = false;
+  let unread = C.PHONE_UNREAD;
+  let chatScroll = 0; // px a partir do fim (0 = últimas mensagens)
+  let chatLayout = null;
+
   let open = false;
   let screen = 'lock';
   let sel = 0;
@@ -123,6 +131,7 @@ window.Phone = (function () {
       case 'whatsapp': return C.PHONE_CHATS.length + 1;
       case 'musica': return 5;
       case 'fotos': return PH.length + 1;
+      case 'chat': return 2;
       case 'notas': return 1;
       case 'relogio': return state.alarms.length + 1;
       case 'ajustes': return state.settings.length + 1;
@@ -134,6 +143,7 @@ window.Phone = (function () {
     if (screen === 'lock') { close(); return; }
     if (screen === 'home') { go('lock'); return; }
     if (screen === 'foto') { go('fotos'); sel = photoIdx + 1; return; }
+    if (screen === 'chat') { go('whatsapp'); sel = amorIdx + 1; return; }
     go('home');
   }
 
@@ -146,8 +156,14 @@ window.Phone = (function () {
     }
     if (sel === 0) { back(); return; }
     switch (screen) {
-      case 'whatsapp':
-        say(C.PHONE_CHAT_BLOCKED);
+      case 'whatsapp': {
+        const ch = C.PHONE_CHATS[sel - 1];
+        if (ch && ch.open === 'amor') openChat(ch);
+        else say(C.PHONE_CHAT_BLOCKED);
+        break;
+      }
+      case 'chat':
+        say(AMOR.reply); // não dá pra responder
         break;
       case 'musica':
         if (sel === 4) { state.liked = !state.liked; Sound.bip(state.liked ? 660 : 440); }
@@ -174,6 +190,17 @@ window.Phone = (function () {
     }
   }
 
+  function openChat(ch) {
+    go('chat');
+    sel = 1;
+    chatScroll = 0;
+    if (!readAmor) {
+      readAmor = true;
+      unread = Math.max(0, unread - (ch.unread || 0));
+      ch.unread = 0;
+    }
+  }
+
   // retorna false quando o celular foi guardado
   function update(dt, action, backPressed) {
     t += dt;
@@ -182,7 +209,15 @@ window.Phone = (function () {
     if (backPressed) { back(); return open; }
     const n = count();
     const m = navStep(dt);
-    if (m && screen === 'foto') {
+    if (m && screen === 'chat') {
+      // cima/baixo rolam a conversa; esquerda escolhe o "<", direita o campo de mensagem
+      if (m.y) {
+        const L = layoutChat();
+        chatScroll = Math.max(0, Math.min(L.max, chatScroll - m.y * 10));
+      }
+      if (m.x < 0 && sel !== 0) { sel = 0; Sound.bip(600); }
+      if (m.x > 0 && sel !== 1) { sel = 1; Sound.bip(600); }
+    } else if (m && screen === 'foto') {
       // na foto aberta: lados trocam de foto
       if (m.x && PH.length > 1) {
         photoIdx = (photoIdx + m.x + PH.length) % PH.length;
@@ -317,7 +352,7 @@ window.Phone = (function () {
     rrect(ctx, SX + 8, SY + 65, 8, 8, '#1fa855');
     txt(ctx, 'WhatsApp', SX + 19, SY + 65, '#e8e8e8');
     txt(ctx, 'agora', SX + SW - 9 - tw('agora'), SY + 65, '#9a96a8');
-    txt(ctx, Font.fitSmall(C.PHONE_NOTIFICATION, SW - 18), SX + 9, SY + 75, '#bdb8cc');
+    txt(ctx, Font.fitSmall(readAmor ? unread + ' mensagens de 4 conversas' : C.PHONE_NOTIFICATION, SW - 18), SX + 9, SY + 75, '#bdb8cc');
     if (Math.floor(t * 1.5) % 2 === 0) {
       const s = 'aperte para abrir';
       txt(ctx, s, SX + (SW - tw(s)) / 2, SY + SH - 16, '#cfc8e6');
@@ -367,7 +402,7 @@ window.Phone = (function () {
     txt(ctx, 'Pesquisar', SX + 13, SY + 25, '#8a9396');
     // filtros
     let fx = SX + 3;
-    [['Tudo', true], ['Não lidas ' + C.PHONE_UNREAD, false], ['+', false]].forEach(([n, on]) => {
+    [['Tudo', true], ['Não lidas ' + unread, false], ['+', false]].forEach(([n, on]) => {
       const w = tw(n) + 6;
       rrect(ctx, fx, SY + 37, w, 9, on ? '#103529' : '#1e2224');
       txt(ctx, n, fx + 3, SY + 38, on ? '#d6f5e3' : '#a9b0b3');
@@ -491,6 +526,96 @@ window.Phone = (function () {
     R(ctx, X(0.59), Y(0.62), t, Y(0.83) - Y(0.62), c);
     R(ctx, X(0.73) - t, Y(0.60), t, Y(0.83) - Y(0.60), c);
     R(ctx, X(0.59), Y(0.83) - t, X(0.73) - X(0.59), t, c);
+  }
+
+  // ---------------- conversa da Amor ----------------
+  const CH_TOP = SY + 27, CH_BOT = SY + SH - 14;
+  function layoutChat() {
+    if (chatLayout) return chatLayout;
+    const maxW = SW - 26;
+    const items = [];
+    let y = 4;
+    items.push({ kind: 'date', y });
+    y += 15;
+    let prev = null;
+    for (const m of AMOR.msgs) {
+      const me = !!m.me;
+      if (prev !== null && prev !== me) y += 4;
+      const lines = wrapSmall(m.m, maxW);
+      const timeW = tw(m.t) + (me ? 9 : 0) + 4;
+      let w = Math.max(...lines.map(tw));
+      let h = lines.length * 8 + 3;
+      const last = tw(lines[lines.length - 1]);
+      if (last + timeW > maxW) h += 7;
+      else w = Math.max(w, last + timeW);
+      items.push({ kind: 'msg', m, me, lines, w: w + 6, h, y, first: prev !== me });
+      y += h + 2;
+      prev = me;
+    }
+    const total = y + 2;
+    chatLayout = { items, total, max: Math.max(0, total - (CH_BOT - CH_TOP)) };
+    return chatLayout;
+  }
+
+  function drawChat(ctx, songT) {
+    const L = layoutChat();
+    R(ctx, SX, SY, SW, SH, '#0b141a');
+    // "papel de parede" bem discreto
+    for (let yy = SY + 24; yy < SY + SH; yy += 12)
+      for (let xx = SX + ((yy / 12) % 2 ? 3 : 9); xx < SX + SW; xx += 12) R(ctx, xx, yy, 1, 1, '#111c22');
+    const off = L.total - (CH_BOT - CH_TOP) - chatScroll;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(SX, CH_TOP, SW, CH_BOT - CH_TOP);
+    ctx.clip();
+    for (const it of L.items) {
+      const y = CH_TOP + it.y - off;
+      if (y > CH_BOT || y + 20 < CH_TOP) continue;
+      if (it.kind === 'date') {
+        const w = tw(AMOR.date) + 8;
+        rrect(ctx, SX + (SW - w) / 2, y, w, 9, '#182229');
+        txt(ctx, AMOR.date, SX + (SW - w) / 2 + 4, y + 1, '#8696a0');
+        continue;
+      }
+      const x = it.me ? SX + SW - 4 - it.w : SX + 4;
+      const col = it.me ? '#005c4b' : '#202c33';
+      rrect(ctx, x, y, it.w, it.h, col);
+      if (it.first) {
+        // biquinho do balão
+        if (it.me) { R(ctx, x + it.w - 1, y, 2, 1, col); R(ctx, x + it.w, y + 1, 1, 1, col); }
+        else { R(ctx, x - 1, y, 2, 1, col); R(ctx, x - 1, y + 1, 1, 1, col); }
+      }
+      it.lines.forEach((ln, i) => txt(ctx, ln, x + 3, y + 1 + i * 8, '#e9edef'));
+      const tx = x + it.w - 3 - tw(it.m.t) - (it.me ? 9 : 0);
+      const ty = y + it.h - 8;
+      txt(ctx, it.m.t, tx, ty, it.me ? '#8fc9b8' : '#8696a0');
+      if (it.me) checks(ctx, x + it.w - 10, ty + 1, '#53bdeb');
+    }
+    ctx.restore();
+    // topo: voltar, foto, nome, visto por último
+    R(ctx, SX, SY, SW, 27, '#202c33');
+    statusBar(ctx, songT);
+    if (sel === 0) rrect(ctx, SX + 1, SY + 11, 9, 13, 'rgba(255,255,255,0.18)');
+    txt(ctx, '<', SX + 3, SY + 14, '#e9edef');
+    const ch = C.PHONE_CHATS[amorIdx];
+    avatar(ctx, ch, SX + 11, SY + 12);
+    const nx = txt(ctx, ch.name, SX + 25, SY + 10, '#e9edef');
+    heart(ctx, nx + 1, SY + 11, ch.heart);
+    txt(ctx, Font.fitSmall(AMOR.status, SW - 28), SX + 25, SY + 18, '#8696a0');
+    // campo de mensagem (não envia nada)
+    R(ctx, SX, CH_BOT, SW, SH - (CH_BOT - SY), '#0b141a');
+    rrect(ctx, SX + 3, CH_BOT + 2, SW - 18, 10, sel === 1 ? '#34454f' : '#2a3942');
+    txt(ctx, 'Mensagem', SX + 7, CH_BOT + 3, '#8696a0');
+    disc(ctx, SX + SW - 7, CH_BOT + 7, 5, '#00a884');
+    R(ctx, SX + SW - 8, CH_BOT + 4, 2, 4, '#0b141a'); // microfone
+    R(ctx, SX + SW - 9, CH_BOT + 8, 4, 1, '#0b141a');
+    // barrinha de rolagem quando não está no fim
+    if (L.max > 0) {
+      const vh = CH_BOT - CH_TOP;
+      const bh = Math.max(8, Math.round((vh * vh) / L.total));
+      const by = CH_TOP + Math.round((vh - bh) * (1 - chatScroll / L.max));
+      R(ctx, SX + SW - 2, by, 1, bh, 'rgba(233,237,239,0.25)');
+    }
   }
 
   function drawPhotos(ctx, songT) {
@@ -629,6 +754,7 @@ window.Phone = (function () {
       case 'musica': drawMusic(ctx, songT); break;
       case 'fotos': drawPhotos(ctx, songT); break;
       case 'foto': drawPhotoPortrait(ctx, songT); break;
+      case 'chat': drawChat(ctx, songT); break;
       case 'notas': drawNotes(ctx, songT); break;
       case 'relogio': drawClock(ctx, songT); break;
       case 'ajustes': drawSettings(ctx, songT); break;
@@ -644,7 +770,9 @@ window.Phone = (function () {
     }
     ctx.restore();
     // dica fora do celular
-    const hint = screen === 'foto' ? hintFoto : touch ? 'toque em < para voltar' : 'esc ou x: voltar';
+    const hint = screen === 'foto' ? hintFoto
+      : screen === 'chat' ? (touch ? 'esquerda + A: voltar' : 'esc: voltar  setas: rolar')
+      : touch ? 'toque em < para voltar' : 'esc ou x: voltar';
     Font.drawSmall(ctx, hint, W - Font.measureSmall(hint) - 4, H - 10, '#4e4a58');
   }
 
@@ -654,5 +782,6 @@ window.Phone = (function () {
     update,
     render,
     get active() { return open; },
+    get readAmor() { return readAmor; }, // leu a conversa da Amor (libera o sonho na cama)
   };
 })();

@@ -32,9 +32,43 @@ window.CONFIG = {
     blocked: 'cansado demais para ouvir agora.',
   },
   PHONE_NOTE: ['lembretes:', '- terminar a parte do tcc', '- responder o pessoal', '- tentar dormir cedo hoje'],
-  // Conversas do WhatsApp (por enquanto nenhuma abre)
+  // Conversa com a Amor (a única que abre): mensagens reais do dia, até 21:46 de 19/08/2026.
+  // me: true = mensagem minha. A última é a que ficou sem resposta.
+  PHONE_AMOR: {
+    status: 'visto hoje às 21:46',
+    date: 'Hoje',
+    reply: 'não consigo responder agora.',
+    msgs: [
+      { t: '18:53', me: true, m: 'cheguei' },
+      { t: '18:54', m: 'tudo bem?' },
+      { t: '19:03', m: 'entrando com o carro no estacionamento' },
+      { t: '19:27', me: true, m: 'só queria continuar conversando' },
+      { t: '19:27', me: true, m: 'vc meio afastada esses 2 dias' },
+      { t: '19:27', me: true, m: 'e para de falar que é coisa feia, é a coisa mais bonita da minha vida' },
+      { t: '19:30', m: 'sobre isso?' },
+      { t: '19:30', m: 'é q eu queria saber onde exatamente vc sentiu isso' },
+      { t: '19:30', m: 'pq por mais q eu estivesse meio insegura' },
+      { t: '19:30', m: 'eu fui mt feliz com vc' },
+      { t: '19:30', m: 'te amo' },
+      { t: '19:39', me: true, m: 'insegura com oq?' },
+      { t: '19:39', me: true, m: 'ta terminando cmg?' },
+      { t: '19:39', me: true, m: 'a hora q eu cheguei de noite' },
+      { t: '19:40', me: true, m: 'na hr de dormir' },
+      { t: '19:40', me: true, m: 'e hj o dia todo' },
+      { t: '20:02', m: 'nao amor oakakakaka' },
+      { t: '20:02', m: 'é q parece q vc n gostou' },
+      { t: '20:02', m: 'mas eu gostei mt de hj e ontem' },
+      { t: '20:03', m: 'fui bem feliz' },
+      { t: '20:03', m: 'sla parecia q vc n tava feliz de ta cmg' },
+      { t: '20:20', m: 'ai quero ir embora' },
+      { t: '20:20', m: 'mt chato' },
+      { t: '21:46', m: 'amor' },
+      { t: '21:46', m: 'vc ta bem?' },
+    ],
+  },
+  // Conversas do WhatsApp (só a da Amor abre)
   PHONE_CHATS: [
-    { name: 'Amor', heart: '#a463e0', preview: 'eu falo', sent: true, read: true, color: '#b0607a' },
+    { name: 'Amor', heart: '#a463e0', preview: 'vc ta bem?', unread: 2, time: '21:46', color: '#b0607a', open: 'amor' },
     { name: 'REI DA PROMO | 28', initial: 'R', preview: 'O SPOTIFY DA AMAZON TÁ DE GRAÇA 3 meses', unread: 638, muted: true, time: 'Ontem', color: '#c9a227' },
     { name: 'Arthur', preview: 'Não', color: '#5a6a7a' },
     { name: 'Vidal', preview: 'normal', sent: true, read: false, color: '#7a2a3a' },
@@ -51,6 +85,39 @@ window.CONFIG = {
   MINIGAME_SAFE_GAP: 55, // só abre se faltar mais que isso (s) para o drop: a partida acaba antes
   MINIGAME_WIN: 'ganhei. pelo menos uma coisa deu certo hoje.',
   MINIGAME_LOSE: 'perdi. nem nisso eu presto hoje.',
+
+  // ---------------------------------------------------------------
+  //  ROTA DO SONHO (secreta): depois de ler a conversa da Amor, tentar deitar
+  //  na cama tem uma chance pequena de ele adormecer e entrar no sonho.
+  // ---------------------------------------------------------------
+  DREAM_CHANCE: 0.05,
+  DREAM_SAFE_GAP: 7, // não adormece em cima do drop (s antes de TREMBLE_AT)
+  BATTLE_MUSIC_SRC: 'assets/audio/acrophobia.mp3',
+  // o que ele enfrenta não tem nome
+  BATTLE_NAMES: ['Aquilo', 'Alguma coisa', 'algo que não deveria estar aqui', 'o que sobrou'],
+  BATTLE: {
+    prompt: 'O que você vai fazer?',
+    intro: ['Alguma coisa te encontrou.', 'Aquilo não deveria estar aqui.'],
+    commands: ['LUTAR', 'RESPIRAR', 'PEDIR AJUDA', 'FUGIR'],
+    fight: ['seus punhos atravessam alguma coisa que não está ali.', '{X} nem percebe.', 'não acontece nada.', 'é como bater na escuridão.'],
+    breathe: ['você tenta respirar fundo.', 'o ar entra pela metade.'],
+    breatheFail: ['você tenta respirar.', 'o ar não vem.'],
+    help: [
+      ['você tenta chamar a Isa.', 'a voz não sai.'],
+      ['você procura o celular.', 'ele não está aqui.'],
+      ['você grita por alguém.', 'ninguém vem.'],
+    ],
+    run: ['não há para onde ir.', 'as mãos não deixam.', 'suas pernas não respondem.'],
+    enemy: [
+      '{X} aperta o seu peito.',
+      '{X} sussurra: "{V}"',
+      '{X} chega mais perto.',
+      '{X} tira o ar dos seus pulmões.',
+      'as mãos de {X} te seguram.',
+      '{X} repete: "{V}"',
+    ],
+    defeat: ['você não consegue mais levantar.', '{X} te puxa para baixo.'],
+  },
 
   // Aparição: chance da criatura do espelho surgir longe dele ao entrar/sair de um cômodo
   APPARITION_CHANCE: 0.03,

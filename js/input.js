@@ -130,8 +130,12 @@ window.Input = (function () {
   // toque na tela do jogo = ação (avançar textos)
   const screen = document.getElementById('screen');
   const app = document.getElementById('app');
+  let tap = null; // último toque na tela (para tocar direto nos comandos da batalha)
   app.addEventListener('pointerdown', (e) => {
-    if (e.target === screen || e.target === app || e.target.id === 'crt') action = true;
+    if (e.target === screen || e.target === app || e.target.id === 'crt') {
+      action = true;
+      tap = { x: e.clientX, y: e.clientY };
+    }
   });
 
   return {
@@ -156,6 +160,16 @@ window.Input = (function () {
     clear() {
       action = false;
       back = false;
+      tap = null;
+    },
+    // toque na tela em coordenadas internas do jogo (ou null)
+    consumeTap(w, h) {
+      const t = tap;
+      tap = null;
+      if (!t || !screen) return null;
+      const r = screen.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      return { x: ((t.x - r.left) / r.width) * w, y: ((t.y - r.top) / r.height) * h };
     },
     onGesture(fn) {
       listeners.push(fn);

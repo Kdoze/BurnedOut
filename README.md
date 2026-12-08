@@ -10,6 +10,10 @@ Na suíte da minha mãe também (5%), e não é a mesma coisa. O celular fica em
 E às vezes (3%), ao entrar ou sair de um cômodo, ela aparece por um instante, longe.
 No computador do meu quarto há um easter egg (5%): um minigame de tiro tático, o CLUTCH.
 
+Depois de ler a conversa com a Amor no celular, tentar deitar na cama tem 5% de chance de abrir a
+**rota do sonho**: ele adormece, anda por um corredor escuro cheio de silhuetas, as mãos o pegam e
+começa uma luta que não dá para vencer. Ele acorda morto na cama.
+
 ## Como jogar
 
 | Ação | Teclado | Celular |
@@ -51,6 +55,9 @@ Quase tudo que é texto ou tempo fica em **`js/config.js`**:
 - `PHONE_*`: hora, notificação, música parada, notas e a lista de conversas do WhatsApp do celular
 - `APPARITION_CHANCE`: chance da criatura aparecer ao trocar de cômodo
 - `MINIGAME_*`: chance do minigame no computador, folga de segurança antes do drop e frases do fim
+- `PHONE_AMOR`: a conversa com a Amor (as mensagens até 21:46)
+- `DREAM_CHANCE`, `DREAM_SAFE_GAP`, `BATTLE_*`: rota do sonho (chance na cama, música da luta, nomes da
+  criatura e todos os textos da batalha)
 
 Outros arquivos:
 
@@ -62,8 +69,10 @@ Outros arquivos:
 - `js/photos.js`: as fotos da galeria em pixel art (PNG embutido)
 - `js/apparition.js`: a criatura que aparece de relance ao trocar de cômodo
 - `js/minigame.js`: o minigame CLUTCH (easter egg do computador)
+- `js/dream.js`: rota do sonho: o menino na cama, o corredor, as silhuetas e as mãos
+- `js/battle.js`: a luta contra Aquilo (a criatura, o retrato do menino, os comandos)
 - `js/audio.js`: bips, música, drone/coração do final
-- `js/main.js`: estados do jogo (intro → exploração → queda → fim)
+- `js/main.js`: estados do jogo (intro → exploração → queda → fim; ou cama → sonho → luta → morto → fim)
 
 ### Atalhos de teste (pela URL)
 
@@ -75,6 +84,10 @@ Outros arquivos:
 - `?minigame`: o computador sempre abre o minigame (ex.: `?skip&t=30&minigame`)
 - `?creature`: a criatura sempre aparece no espelho (ex.: `?skip&t=30&pos=14.3,14.4&creature`;
   na suíte da minha mãe: `?skip&t=30&pos=28.6,14.4&creature`, olhando para a direita)
+- `?dream`: deitar na cama sempre abre a rota do sonho, mesmo sem ler a conversa
+  (ex.: `?skip&t=40&pos=24.3,5.5&dream`, olhando para a direita)
+- `?dream=corridor`, `?dream=battle`, `?dream=dead`: pula direto para o corredor, a luta ou o final
+  (ex.: `?skip&nomusic&dream=battle`)
 
 Exemplo: `index.html?skip&t=148&pos=6,14&debug`. O `?t=` precisa de um servidor que aceite
 *range requests* (o GitHub Pages aceita; o `python3 -m http.server` não).
@@ -82,6 +95,7 @@ Exemplo: `index.html?skip&t=148&pos=6,14&debug`. O `?t=` precisa de um servidor 
 ## Créditos
 
 - Música: *Forgive Yourself (memory ver.)*. Os direitos pertencem aos autores originais.
+- Música da luta do sonho: *Acrophobia*. Os direitos pertencem aos autores originais.
 - Fonte: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), SIL Open Font License 1.1
   (ver `assets/fonts/OFL-PressStart2P.txt`). Convertida para bitmap em `js/fontdata.js`.
 - Fonte pequena do celular: [Tiny5](https://fonts.google.com/specimen/Tiny5), SIL Open Font License 1.1

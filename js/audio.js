@@ -11,6 +11,7 @@ window.Sound = (function () {
   let fadeStartedAt = -1; // usado quando não dá para usar o grafo (volume do elemento)
   let despairNodes = null;
   let ended = false;
+  let musicKilled = false; // a música principal foi desligada (rota do sonho)
 
   const music = new Audio();
   music.src = C.MUSIC_SRC;
@@ -588,21 +589,365 @@ window.Sound = (function () {
 
   function pauseAll() {
     if (musicStarted && !music.ended) music.pause();
+    if (battle && battle.el) battle.el.pause();
     if (ctx && ctx.state === 'running') ctx.suspend();
   }
   function resumeAll() {
     if (ended) return;
     if (ctx) ctx.resume();
-    if (musicStarted && !music.ended) {
+    if (battle && battle.el) battle.el.play().catch(() => {});
+    if (musicStarted && !music.ended && !musicKilled) {
       const p = music.play();
       if (p && p.catch) p.catch(() => {});
     }
+  }
+
+
+  // =====================================================================
+  //  ROTA DO SONHO
+  // =====================================================================
+  // A música principal some quando ele adormece (e não volta mais).
+  function fadeOutMusic(sec) {
+    musicKilled = true;
+    fadeStartedAt = -1;
+    if (useGraph && musicGain && ctx) {
+      const t = now();
+      musicGain.gain.cancelScheduledValues(t);
+      musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+      musicGain.gain.linearRampToValueAtTime(0, t + sec);
+    } else {
+      const v0 = music.volume, t0 = performance.now();
+      const iv = setInterval(() => {
+        const x = Math.min(1, (performance.now() - t0) / 1000 / sec);
+        try { music.volume = v0 * (1 - x); } catch (e) { /* iOS ignora */ }
+        if (x >= 1) clearInterval(iv);
+      }, 50);
+    }
+    setTimeout(() => { try { music.pause(); } catch (e) { /* ignore */ } }, sec * 1000 + 80);
+  }
+
+  // rangido metálico (ruído num filtro bem estreito que escorrega)
+  function scrape(dest, vol) {
+    const t = now(), dur = 0.7 + Math.random() * 1.5;
+    const s = ctx.createBufferSource();
+    s.buffer = noiseBuf;
+    s.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 22;
+    const f0 = 500 + Math.random() * 2600;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f0 * (0.55 + Math.random() * 1.0), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g);
+    if (ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.random() * 2 - 1;
+      g.connect(p); p.connect(dest);
+    } else g.connect(dest);
+    s.start(t);
+    s.stop(t + dur + 0.05);
+  }
+  // batidas surdas, longe (como alguém batendo numa porta)
+  function knock(dest, vol) {
+    const t = now();
+    const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const tt = t + i * (0.26 + Math.random() * 0.12);
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(120, tt);
+      o.frequency.exponentialRampToValueAtTime(42, tt + 0.13);
+      env(g, tt, vol, 0.004, 0.24);
+      o.connect(g); g.connect(dest);
+      o.start(tt);
+      o.stop(tt + 0.32);
+      noiseBurst(dest, tt, 0.08, 800, 0.8, vol * 0.3, 'lowpass');
+    }
+  }
+
+  let dreamNodes = null;
+  // Trilha do corredor: grave que bate, cluster dissonante que sobe, agudo fino,
+  // sussurros da multidão e eventos soltos (rangidos, batidas, coração).
+  function dreamStart() {
+    if (!ctx || ended || dreamNodes) return;
+    const t = now();
+    const bus = ctx.createGain();
+    bus.gain.value = 0;
+    bus.gain.setTargetAtTime(1, t, 1.6);
+    bus.connect(master);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 105;
+    const rg = ctx.createGain();
+    rg.gain.value = 0.16;
+    lp.connect(rg); rg.connect(bus);
+    const low = [36.7, 38.9, 55.0].map((fq) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = fq;
+      o.connect(lp);
+      o.start(t);
+      return o;
+    });
+    const CL = [233.1, 246.9, 349.2, 370.0];
+    const cg = ctx.createGain();
+    cg.gain.value = 0;
+    cg.connect(bus);
+    const cl = CL.map((fq, i) => {
+      const o = ctx.createOscillator();
+      o.type = i % 2 ? 'triangle' : 'sine';
+      o.frequency.value = fq;
+      const g = ctx.createGain();
+      g.gain.value = 0.25;
+      o.connect(g); g.connect(cg);
+      o.start(t);
+      return o;
+    });
+    const trem = ctx.createOscillator();
+    trem.frequency.value = 5.3;
+    const tremAmt = ctx.createGain();
+    tremAmt.gain.value = 0;
+    trem.connect(tremAmt); tremAmt.connect(cg.gain);
+    trem.start(t);
+    const hg = ctx.createGain();
+    hg.gain.value = 0;
+    hg.connect(bus);
+    const hi = [1864.7, 1975.5].map((fq) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = fq;
+      o.connect(hg);
+      o.start(t);
+      return o;
+    });
+    const ns = ctx.createBufferSource();
+    ns.buffer = noiseBuf;
+    ns.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1400;
+    bp.Q.value = 1.8;
+    const wg = ctx.createGain();
+    wg.gain.value = 0;
+    ns.connect(bp); bp.connect(wg); wg.connect(bus);
+    ns.start(t);
+    const ns2 = ctx.createBufferSource();
+    ns2.buffer = noiseBuf;
+    ns2.loop = true;
+    ns2.playbackRate.value = 0.5;
+    const lp2 = ctx.createBiquadFilter();
+    lp2.type = 'lowpass';
+    lp2.frequency.value = 280;
+    const bg = ctx.createGain();
+    bg.gain.value = 0;
+    ns2.connect(lp2); lp2.connect(bg); bg.connect(bus);
+    ns2.start(t);
+    dreamNodes = { bus, rg, low, cg, cl, CL, trem, tremAmt, hg, hi, ns, bp, wg, ns2, bg, next: t + 2.5, nextBeat: t + 4, nextWh: t + 1 };
+  }
+
+  // k: quanto já andou no corredor (0..1); crowd: quanto da multidão ainda existe (0..1)
+  function dreamSet(k, crowd) {
+    if (!dreamNodes || !ctx || ended) return;
+    const n = dreamNodes, t = now();
+    n.rg.gain.setTargetAtTime(0.15 + k * 0.16, t, 0.6);
+    n.cg.gain.setTargetAtTime(0.004 + Math.pow(k, 1.2) * 0.055, t, 0.8);
+    n.tremAmt.gain.setTargetAtTime(Math.pow(k, 1.2) * 0.035, t, 0.8);
+    n.trem.frequency.setTargetAtTime(5.3 + k * 4, t, 1);
+    n.cl.forEach((o, i) => o.frequency.setTargetAtTime(n.CL[i] * (1 + k * 0.2), t, 2.5));
+    n.hg.gain.setTargetAtTime(Math.pow(k, 1.8) * 0.02, t, 1);
+    n.hi.forEach((o, i) => o.frequency.setTargetAtTime([1864.7, 1975.5][i] * (1 + k * 0.3), t, 2.5));
+    // multidão sussurrando: sobe e desce como falas, some junto com as silhuetas
+    const w = crowd * (0.012 + 0.03 * Math.abs(Math.sin(t * 2.3) * Math.sin(t * 0.71 + 1)));
+    n.wg.gain.setTargetAtTime(w, t, 0.08);
+    n.bp.frequency.setTargetAtTime(900 + 1000 * Math.abs(Math.sin(t * 1.7)), t, 0.1);
+    n.bg.gain.setTargetAtTime(0.05 + 0.08 * (0.5 + 0.5 * Math.sin(t * 0.55)), t, 0.3);
+    if (crowd > 0.05 && t >= n.nextWh) {
+      noiseBurst(n.bus, t, 0.4 + Math.random() * 0.8, 1500 + Math.random() * 2500, 3 + Math.random() * 5, 0.015 + crowd * 0.04);
+      n.nextWh = t + 0.4 + Math.random() * 1.6;
+    }
+    if (t >= n.next) {
+      const r = Math.random();
+      if (r < 0.45) scrape(n.bus, 0.05 + k * 0.1);
+      else if (r < 0.75) knock(n.bus, 0.18 + k * 0.32);
+      else voice(0.3 + k * 0.6);
+      n.next = t + (4.2 - k * 2.8) * (0.5 + Math.random());
+    }
+    if (k > 0.18 && t >= n.nextBeat) {
+      heartbeat(0.12 + k * 0.45, 0.15);
+      n.nextBeat = t + (1.05 - k * 0.6) * (0.85 + Math.random() * 0.3);
+    }
+  }
+
+  // as mãos pegam: grito, estouro e um baque grave
+  function dreamGrab() {
+    if (!ctx || ended) return;
+    screech();
+    const t = now();
+    noiseBurst(master, t, 0.9, 2200, 0.6, 0.5, 'bandpass');
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+    env(g, t, 0.5, 0.005, 0.9);
+    o.connect(g); g.connect(master);
+    o.start(t);
+    o.stop(t + 1);
+  }
+
+  function dreamStop(hard) {
+    if (!dreamNodes || !ctx) return;
+    const n = dreamNodes;
+    dreamNodes = null;
+    const t = now();
+    n.bus.gain.cancelScheduledValues(t);
+    n.bus.gain.setTargetAtTime(0, t, hard ? 0.01 : 0.4);
+    setTimeout(() => {
+      [...n.low, ...n.cl, ...n.hi, n.trem, n.ns, n.ns2].forEach((o) => { try { o.stop(); } catch (e) { /* ignore */ } });
+      try { n.bus.disconnect(); } catch (e) { /* ignore */ }
+    }, hard ? 250 : 2600);
+  }
+
+  // ---- música da batalha: toca em loop com crossfade (o fim emenda no começo) ----
+  let battleBuf = null;
+  let battleLoading = false;
+  let battleWant = false;
+  let battle = null;
+  const XF = 4.5; // segundos de crossfade
+  function battleLoad() {
+    if (battleBuf || battleLoading || !window.fetch || location.protocol === 'file:') return;
+    battleLoading = true;
+    ensureCtx();
+    fetch(C.BATTLE_MUSIC_SRC)
+      .then((r) => r.arrayBuffer())
+      .then((ab) => new Promise((res, rej) => {
+        const p = ctx.decodeAudioData(ab, res, rej);
+        if (p && p.then) p.then(res, rej);
+      }))
+      .then((b) => {
+        battleBuf = b;
+        battleLoading = false;
+        if (battleWant && !battle) battleStart();
+      })
+      .catch(() => {
+        battleLoading = false;
+        if (battleWant && !battle) battleStart();
+      });
+  }
+  function battleStart() {
+    if (!ctx || ended) return;
+    battleWant = true;
+    if (battle) return;
+    if (!battleBuf && battleLoading) return; // começa assim que terminar de carregar
+    const g = ctx.createGain();
+    g.gain.value = 0.85;
+    g.connect(master);
+    const B = { g, srcs: [], next: 0, timer: null, el: null };
+    battle = B;
+    if (battleBuf) {
+      const d = battleBuf.duration;
+      const N = 48;
+      const fin = new Float32Array(N), fout = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const x = i / (N - 1);
+        fin[i] = Math.sin((x * Math.PI) / 2); // crossfade de potência igual
+        fout[i] = Math.cos((x * Math.PI) / 2);
+      }
+      const play = (at, first) => {
+        const s = ctx.createBufferSource();
+        s.buffer = battleBuf;
+        const e = ctx.createGain();
+        e.gain.value = 0;
+        e.gain.setValueCurveAtTime(fin, at, first ? 2.5 : XF);
+        e.gain.setValueAtTime(1, at + d - XF - 0.01);
+        e.gain.setValueCurveAtTime(fout, at + d - XF, XF);
+        s.connect(e); e.connect(g);
+        s.start(at);
+        s.stop(at + d + 0.05);
+        B.srcs.push(s);
+        if (B.srcs.length > 3) B.srcs.shift();
+        B.next = at + d - XF;
+      };
+      play(now() + 0.05, true);
+      B.timer = setInterval(() => {
+        if (battle !== B) return;
+        if (now() > B.next - 2) play(B.next, false);
+      }, 250);
+    } else {
+      // reserva (sem fetch): o próprio elemento em loop
+      const el = new Audio(C.BATTLE_MUSIC_SRC);
+      el.loop = true;
+      el.volume = 0.85;
+      el.setAttribute('playsinline', '');
+      el.play().catch(() => {});
+      B.el = el;
+    }
+  }
+  function battleStop(hard) {
+    battleWant = false;
+    const B = battle;
+    battle = null;
+    if (!B) return;
+    if (B.timer) clearInterval(B.timer);
+    if (B.el) { try { B.el.pause(); } catch (e) { /* ignore */ } return; }
+    const t = now();
+    B.g.gain.cancelScheduledValues(t);
+    B.g.gain.setValueAtTime(hard ? 0 : B.g.gain.value, t);
+    if (!hard) B.g.gain.linearRampToValueAtTime(0, t + 1);
+    setTimeout(() => B.srcs.forEach((s) => { try { s.stop(); } catch (e) { /* ignore */ } }), hard ? 30 : 1100);
+  }
+  // golpes da batalha
+  function hitDull() {
+    if (!ctx || ended) return;
+    const t = now();
+    noiseBurst(sfx, t, 0.12, 300, 0.9, 0.22, 'lowpass');
+  }
+  function hitHurt() {
+    if (!ctx || ended) return;
+    const t = now();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.25);
+    env(g, t, 0.16, 0.004, 0.26);
+    o.connect(g); g.connect(sfx);
+    o.start(t);
+    o.stop(t + 0.3);
+    noiseBurst(sfx, t, 0.2, 1200, 0.7, 0.2, 'bandpass');
+    heartbeat(0.35, 0.13);
+  }
+
+  // final da rota do sonho: só o zumbido no ouvido, crescendo
+  function deathRing(sec) {
+    if (!ctx || ended) return;
+    const t = now();
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0006, t);
+    g.gain.exponentialRampToValueAtTime(0.24, t + sec);
+    g.connect(master);
+    [[6100, 1], [6112, 0.8], [9150, 0.22]].forEach(([fq, a]) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(fq, t);
+      o.frequency.linearRampToValueAtTime(fq * 1.05, t + sec);
+      const ga = ctx.createGain();
+      ga.gain.value = a;
+      o.connect(ga); ga.connect(g);
+      o.start(t);
+    });
   }
 
   // Fim seco: tudo para de uma vez.
   function hardStop() {
     ended = true;
     try { music.pause(); } catch (e) { /* ignore */ }
+    if (battle && battle.el) try { battle.el.pause(); } catch (e) { /* ignore */ }
     if (ctx) {
       try {
         master.gain.cancelScheduledValues(now());
@@ -642,6 +987,17 @@ window.Sound = (function () {
     pauseAll,
     resumeAll,
     hardStop,
+    fadeOutMusic,
+    dreamStart,
+    dreamSet,
+    dreamGrab,
+    dreamStop,
+    battleLoad,
+    battleStart,
+    battleStop,
+    hitDull,
+    hitHurt,
+    deathRing,
     get musicError() { return musicError; },
     get musicStarted() { return musicStarted; },
     get ready() { return !!ctx; },

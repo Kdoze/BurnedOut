@@ -180,7 +180,7 @@ window.World = (function () {
   add('wardrobe', 21, 2, 1.5, 6.5, { front: 'right', color: '#6e4d38', desc: 'roupas amontoadas. faz dias que não arrumo nada.' });
   add('dresser', 23, 2, 1.75, 0.9, { action: 'phone', phone: true }); // o celular fica em cima (ver js/phone.js)
   add('window', 23, 1, 2, 1, { solid: false, decor: true, desc: 'lá fora, a noite está quieta.' });
-  add('bed', 25, 2, 3, 7, { blanket: '#3c4560', messy: true, desc: 'a cama desarrumada. não consigo dormir.' });
+  add('bed', 25, 2, 3, 7, { blanket: '#3c4560', messy: true, sleep: true, desc: 'a cama desarrumada. não consigo dormir.' });
   add('officeChair', 24.7, 9.35, 1.1, 0.85, { desc: 'a cadeira ainda quente.' });
   add('pcDesk', 23, 10.3, 5, 1.7, { action: 'pc', desc: 'o computador ligado. a tela me encara de volta.' });
   // Banheiro

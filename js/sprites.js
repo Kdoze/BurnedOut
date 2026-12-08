@@ -128,7 +128,8 @@ window.Sprites = (function () {
     '....koook.......',
   ]);
 
-  function build(rows, flip) {
+  function build(rows, flip, pal) {
+    pal = pal || PAL;
     const h = rows.length;
     const w = rows[0].length;
     const c = document.createElement('canvas');
@@ -138,8 +139,8 @@ window.Sprites = (function () {
     for (let y = 0; y < h; y++) {
       for (let i = 0; i < w; i++) {
         const ch = rows[y][flip ? w - 1 - i : i];
-        if (ch !== '.' && PAL[ch]) {
-          x.fillStyle = PAL[ch];
+        if (ch !== '.' && pal[ch]) {
+          x.fillStyle = pal[ch];
           x.fillRect(i, y, 1, 1);
         }
       }
@@ -188,6 +189,9 @@ window.Sprites = (function () {
     return out;
   }
 
+  // ---- rota do sonho ----
+  // pele sem cor (morto)
+  const PAL_DEAD = Object.assign({}, PAL, { s: '#a9a5aa', S: '#86818c', H: '#2a2630' });
   const S = {
     down: [build(DOWN), build(DOWN_W1), build(DOWN_W2)],
     up: [build(UP), build(UP_W1), build(UP_W2)],
@@ -199,6 +203,10 @@ window.Sprites = (function () {
     // busto (reflexo no espelho): cabeça e ombros
     bust: build(DOWN.slice(0, 18), true),
     bustBlink: build(closeEyes(DOWN).slice(0, 18), true),
+    // deitado na cama (só cabeça e ombros; o cobertor é desenhado por cima)
+    bedHead: build(DOWN.slice(0, 14)),
+    bedHeadClosed: build(closeEyes(DOWN).slice(0, 14)),
+    bedHeadDead: build(closeEyes(DOWN).slice(0, 14), false, PAL_DEAD),
   };
   S.PAL = PAL;
   return S;
