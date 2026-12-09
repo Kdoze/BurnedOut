@@ -98,7 +98,6 @@ window.CONFIG = {
   BATTLE_NAMES: [
     'aquilo', 'alguma coisa', 'algo', 'isso', 'essa coisa', 'aquela coisa', 'o que quer que seja isso',
     'algo que não deveria estar aqui', 'o que sobrou', 'a coisa sem rosto', 'o que ninguém escolheu',
-    'o medo de não ser escolhido',
   ],
   // Ela é o medo de não ser escolhido. Fala dos amigos, da Isa e dele mesmo.
   // {X} = um dos nomes dela; {V} = uma das vozes intrusivas; {D} = dano.
